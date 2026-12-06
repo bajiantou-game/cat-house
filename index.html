@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>猫屋收纳 · 解压小游戏</title>
+<style>* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: linear-gradient(180deg, #f8efdd 0%, #f3e5cb 100%);
+  color: #5b4a3a;
+  min-height: 100vh;
+}
+#app { max-width: 480px; margin: 0 auto; padding: 12px 12px 28px; }
+
+/* ---------- 顶栏 ---------- */
+header { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px 10px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand canvas { width: 44px; height: 44px; }
+.brand h1 { font-size: 21px; margin: 0; letter-spacing: 1px; }
+.brand p { margin: 1px 0 0; font-size: 12px; color: #a3865f; }
+.fish-pill {
+  display: flex; align-items: center; gap: 6px;
+  background: #fffaf0; border: 2px solid #ecd9ae; border-radius: 999px;
+  padding: 5px 12px 5px 8px; font-weight: 700; font-size: 16px; color: #a8742c;
+  box-shadow: 0 2px 6px rgba(160, 120, 60, 0.12);
+}
+
+/* ---------- 标签页 ---------- */
+#tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.tab {
+  flex: 1; border: none; cursor: pointer; padding: 10px 0; border-radius: 12px;
+  font-size: 16px; font-weight: 700; color: #8a6f4d;
+  background: rgba(255, 250, 240, 0.65);
+}
+.tab.active { background: #e8956d; color: #fff; box-shadow: 0 3px 8px rgba(210, 130, 80, 0.35); }
+
+.screen { display: none; }
+.screen.active { display: block; }
+
+/* ---------- 小家 ---------- */
+#homeWrap { position: relative; }
+#homeCanvas {
+  width: 100%; display: block; border-radius: 18px;
+  box-shadow: 0 6px 18px rgba(150, 110, 60, 0.18), inset 0 0 0 2px rgba(255, 255, 255, 0.5);
+  touch-action: manipulation;
+}
+#homeHint {
+  margin-top: 8px; text-align: center; font-size: 13px; color: #a3865f; min-height: 18px;
+}
+.sec-title { font-size: 17px; margin: 18px 2px 10px; }
+.shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.shop-card {
+  background: #fffaf0; border-radius: 16px; padding: 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  box-shadow: 0 3px 10px rgba(150, 110, 60, 0.10);
+}
+.shop-card canvas { width: 84px; height: 84px; }
+.shop-card .nm { font-size: 14px; font-weight: 700; }
+.shop-card .sub { font-size: 11px; color: #b09468; }
+.buy-btn {
+  margin-top: 4px; border: none; cursor: pointer; border-radius: 999px;
+  padding: 7px 14px; font-size: 13px; font-weight: 700;
+  background: #9fc8b5; color: #2f5d49;
+}
+.buy-btn.cant { background: #e9dfca; color: #b3a284; cursor: default; }
+.buy-btn.owned { background: #f3e3c2; color: #a3865f; cursor: default; }
+.foot-note { margin-top: 18px; font-size: 12px; line-height: 1.7; color: #b09468; text-align: center; }
+
+/* ---------- 关卡 ---------- */
+#levelGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.lv-btn {
+  border: none; cursor: pointer; border-radius: 16px; padding: 12px 4px 10px;
+  background: #fffaf0; color: #5b4a3a;
+  box-shadow: 0 3px 10px rgba(150, 110, 60, 0.10);
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+}
+.lv-btn .n { font-size: 18px; font-weight: 800; }
+.lv-btn .s { font-size: 10px; color: #b09468; }
+.lv-btn.done { background: #eaf4ec; }
+.lv-btn.done .s { color: #6a9a7d; }
+.lv-btn.locked { opacity: 0.45; cursor: default; }
+
+/* ---------- 对局 ---------- */
+.play-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.play-top #playTitle { font-size: 17px; font-weight: 800; }
+.play-top #playLeft { flex: 1; text-align: right; font-size: 13px; color: #a3865f; margin-right: 2px; }
+.btn {
+  border: none; cursor: pointer; border-radius: 999px; font-weight: 700;
+  background: #e8956d; color: #fff; padding: 10px 20px; font-size: 15px;
+}
+.btn.ghost { background: #fffaf0; color: #8a6f4d; box-shadow: inset 0 0 0 2px #ecd9ae; }
+.btn.small { padding: 7px 13px; font-size: 13px; }
+.btn.mint { background: #9fc8b5; color: #2f5d49; }
+#playArea { position: relative; }
+#board { width: 100%; display: block; border-radius: 16px; touch-action: manipulation; }
+#fx { position: absolute; inset: 0; pointer-events: none; }
+#trayWrap {
+  margin-top: 10px; background: rgba(255, 250, 240, 0.8); border-radius: 16px; padding: 8px 10px 10px;
+  box-shadow: inset 0 0 0 2px #ecd9ae;
+}
+.tray-label { font-size: 12px; color: #a3865f; margin-bottom: 6px; letter-spacing: 2px; }
+#tray { display: flex; gap: 6px; }
+.slot {
+  flex: 1; aspect-ratio: 1 / 1; border-radius: 12px;
+  background: rgba(230, 214, 182, 0.35);
+  box-shadow: inset 0 0 0 2px rgba(214, 192, 150, 0.5);
+  display: flex; align-items: center; justify-content: center;
+}
+.slot canvas { width: 86%; height: 86%; }
+.slot.filled { background: #fffdf6; box-shadow: inset 0 0 0 2px #e3cfa8, 0 2px 5px rgba(150, 110, 60, 0.15); }
+.slot.pop { animation: slotpop 0.22s ease-out; }
+@keyframes slotpop {
+  0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); }
+}
+
+/* ---------- 弹窗 ---------- */
+.modal {
+  position: fixed; inset: 0; background: rgba(90, 70, 45, 0.45);
+  display: flex; align-items: center; justify-content: center; z-index: 50; padding: 24px;
+}
+.modal.hidden { display: none; }
+.modal-card {
+  background: #fffaf0; border-radius: 22px; padding: 26px 22px 20px; max-width: 340px; width: 100%;
+  text-align: center; box-shadow: 0 12px 32px rgba(90, 60, 20, 0.3);
+  animation: cardin 0.28s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes cardin { from { transform: scale(0.85) translateY(14px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+.modal-card h3 { margin: 0 0 6px; font-size: 21px; }
+.modal-card p { margin: 0 0 16px; font-size: 14px; color: #8a6f4d; line-height: 1.6; }
+.modal-card .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.win-stars { font-size: 30px; letter-spacing: 6px; margin-bottom: 8px; }
+.win-stars .st { display: inline-block; animation: starin 0.5s backwards; }
+.win-stars .st:nth-child(2) { animation-delay: 0.12s; }
+.win-stars .st:nth-child(3) { animation-delay: 0.24s; }
+@keyframes starin { from { transform: scale(0) rotate(-40deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <canvas id="brandBadge" width="88" height="88"></canvas>
+      <div>
+        <h1>猫屋收纳</h1>
+        <p>收拾小屋 · 领养猫咪</p>
+      </div>
+    </div>
+    <div class="fish-pill">
+      <canvas id="fishIco" width="34" height="22"></canvas>
+      <span id="fishCount">0</span>
+    </div>
+  </header>
+
+  <nav id="tabs">
+    <button id="tabHome" class="tab active">小家</button>
+    <button id="tabLevels" class="tab">关卡</button>
+  </nav>
+
+  <section id="screen-home" class="screen active">
+    <div id="homeWrap">
+      <canvas id="homeCanvas"></canvas>
+      <div id="homeHint"></div>
+    </div>
+    <h2 class="sec-title">领养猫咪</h2>
+    <div id="catShop" class="shop-grid"></div>
+    <h2 class="sec-title">布置小家</h2>
+    <div id="furnShop" class="shop-grid"></div>
+    <p class="foot-note">闯关把乱糟糟的房间收拾干净，赚鱼干领养猫咪、添置家具，<br>把小家一点点布置成最舒服的样子。</p>
+  </section>
+
+  <section id="screen-levels" class="screen">
+    <div id="levelGrid"></div>
+    <p class="foot-note">玩法：点没被压住的物品收进储物栏，3 件同款自动消除；<br>被压住的点不动，储物栏塞满 7 件还没消就失败啦。</p>
+  </section>
+
+  <section id="screen-play" class="screen">
+    <div class="play-top">
+      <button id="btnBack" class="btn ghost small">← 关卡</button>
+      <div id="playTitle">第 1 关</div>
+      <div id="playLeft">剩余 0</div>
+      <button id="btnRestart" class="btn ghost small">重开</button>
+    </div>
+    <div id="playArea">
+      <canvas id="board"></canvas>
+      <div id="trayWrap">
+        <div class="tray-label">储 物 栏</div>
+        <div id="tray"></div>
+      </div>
+      <canvas id="fx"></canvas>
+    </div>
+  </section>
+</div>
+
+<div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
+
+<script>/* 《猫屋收纳》纯逻辑层：物品/关卡定义、逆向构造生成、储物栏规则、求解器。
+ * 无 DOM 依赖，浏览器与 Node 共用。浏览器挂到 window.CatLogic，Node 走 module.exports。 */
+(function (global) {
+  'use strict';
+
+  /* ---------- 确定性随机 ---------- */
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function shuffle(arr, rng) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rng() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  /* ---------- 物品品类（12 种） ---------- */
+  var TYPES = [
+    { id: 'yarn',    name: '毛线球', color: '#e8836b', dark: '#c95f45' },
+    { id: 'cup',     name: '茶杯',   color: '#7fb3c8', dark: '#55879c' },
+    { id: 'book',    name: '书本',   color: '#8a9a5b', dark: '#67743f' },
+    { id: 'plant',   name: '盆栽',   color: '#6aa84f', dark: '#4c7d38' },
+    { id: 'fishjar', name: '鱼干罐', color: '#d9a441', dark: '#b07f27' },
+    { id: 'clock',   name: '闹钟',   color: '#c95d63', dark: '#a03f45' },
+    { id: 'sock',    name: '袜子',   color: '#b088c7', dark: '#8a63a3' },
+    { id: 'teapot',  name: '茶壶',   color: '#5f8d87', dark: '#42665f' },
+    { id: 'candle',  name: '蜡烛',   color: '#e0a458', dark: '#bd7f36' },
+    { id: 'bell',    name: '铃铛',   color: '#d9b23c', dark: '#b08d22' },
+    { id: 'milk',    name: '牛奶瓶', color: '#88a7c3', dark: '#5f7f9d' },
+    { id: 'ball',    name: '皮球',   color: '#de7a5f', dark: '#bc5439' }
+  ];
+  var TYPE_BY_ID = {};
+  TYPES.forEach(function (t) { TYPE_BY_ID[t.id] = t; });
+
+  /* ---------- 关卡表：t=三消组数 k=品类数 w/h=区域（格） ---------- */
+  var LEVELS = [
+    { t: 6,  k: 3,  w: 5,   h: 6   },
+    { t: 8,  k: 4,  w: 5.5, h: 7   },
+    { t: 10, k: 4,  w: 6,   h: 7.5 },
+    { t: 12, k: 5,  w: 6,   h: 8   },
+    { t: 14, k: 5,  w: 6.5, h: 8.5 },
+    { t: 16, k: 6,  w: 6.5, h: 9   },
+    { t: 18, k: 6,  w: 7,   h: 9.5 },
+    { t: 20, k: 7,  w: 7,   h: 10  },
+    { t: 22, k: 7,  w: 7,   h: 10.5 },
+    { t: 24, k: 8,  w: 7.5, h: 10.5 },
+    { t: 26, k: 9,  w: 7.5, h: 11  },
+    { t: 28, k: 9,  w: 7.5, h: 11  },
+    { t: 30, k: 10, w: 7.5, h: 11.5 },
+    { t: 33, k: 11, w: 7.5, h: 12  }
+  ];
+  function rewardFor(idx) { return 25 + idx * 10; }        // 首次过关鱼干
+  var REPLAY_REWARD = 5;                                    // 重玩过关鱼干
+
+  /* ---------- 猫咪与家具 ---------- */
+  var CATS = [
+    { id: 'orange',  name: '橘猫 · 团团', price: 30,  base: '#f2a54a', dark: '#d97f26', belly: '#fbe3c2', eye: '#5b4020' },
+    { id: 'tabby',   name: '狸花 · 豆豆', price: 70,  base: '#a08059', dark: '#6f5138', belly: '#e8d9bd', eye: '#4a341f' },
+    { id: 'cow',     name: '奶牛 · 芝麻', price: 120, base: '#f7f2e9', dark: '#3b3b40', belly: '#ffffff', eye: '#3b3b40' },
+    { id: 'calico',  name: '三花 · 糖糖', price: 180, base: '#f7f2e9', dark: '#3b3b40', patch: '#e8913f', belly: '#ffffff', eye: '#5b4020' },
+    { id: 'black',   name: '黑猫 · 煤球', price: 250, base: '#45454e', dark: '#2b2b31', belly: '#5a5a64', eye: '#7fc46a' },
+    { id: 'ragdoll', name: '布偶 · 雪球', price: 330, base: '#f0e7da', dark: '#8a6f55', belly: '#fbf7f0', eye: '#5b84b8' }
+  ];
+  var FURNITURE = [
+    { id: 'rug',     name: '暖阳地毯', price: 25  },
+    { id: 'cushion', name: '窗边软垫', price: 50  },
+    { id: 'lamp',    name: '小夜灯',   price: 70  },
+    { id: 'tree',    name: '猫爬架',   price: 110 }
+  ];
+
+  /* ---------- 关卡生成（逆向构造，天然有解） ----------
+   * 1) 先排一条「消除顺序」：逐件放入储物栏模拟，三同即消，栏永不满 7；
+   * 2) 按消除顺序的逆序摆放物品并赋 z（先消除的 z 最高）：
+   *    压住关系只由 z 与位置重叠决定，所以消除顺序里靠前的物品，
+   *    其所有压住者必定更靠前 → 走到它时必然可点。几何怎么摆都成立。 */
+  function distributeTriples(T, K, rng) {
+    var counts = [];
+    for (var i = 0; i < K; i++) counts.push(1);
+    var left = T - K;
+    while (left > 0) { counts[Math.floor(rng() * K)]++; left--; }
+    return counts;
+  }
+  function trayCountOf(tray, t) {
+    var c = 0;
+    for (var i = 0; i < tray.length; i++) if (tray[i] === t) c++;
+    return c;
+  }
+  function buildRemovalSeq(itemCounts, rng) {
+    var total = 0, i;
+    for (i = 0; i < itemCounts.length; i++) total += itemCounts[i];
+    for (var attempt = 0; attempt < 300; attempt++) {
+      var remain = itemCounts.slice();
+      var tray = [];
+      var seq = [];
+      var ok = true;
+      while (seq.length < total) {
+        // 候选：优先补满栏里已有 2 件的，其次 1 件的，最后新品类；组内随机
+        var groups = { 2: [], 1: [], 0: [] };
+        for (i = 0; i < remain.length; i++) {
+          if (remain[i] <= 0) continue;
+          groups[Math.min(trayCountOf(tray, i), 2)].push(i);
+        }
+        var g = groups[2].length ? groups[2] : (groups[1].length ? groups[1] : groups[0]);
+        if (!g.length) { ok = false; break; }
+        var pick = g[Math.floor(rng() * g.length)];
+        // 试放一件并结算
+        tray.push(pick);
+        if (trayCountOf(tray, pick) === 3) {
+          tray = tray.filter(function (x) { return x !== pick; });
+        }
+        if (tray.length >= 7) { ok = false; break; }
+        remain[pick]--;
+        seq.push(pick);
+      }
+      if (ok && seq.length === total) return seq;
+    }
+    throw new Error('buildRemovalSeq failed');
+  }
+
+  function genLevel(idx) {
+    var cfg = LEVELS[idx];
+    if (!cfg) throw new Error('no level ' + idx);
+    var rng = mulberry32(98731 + idx * 7919);
+    var allIdx = [];
+    for (var i = 0; i < TYPES.length; i++) allIdx.push(i);
+    var typeIdxs = shuffle(allIdx, rng).slice(0, cfg.k);
+    var triples = distributeTriples(cfg.t, cfg.k, rng);
+    var itemCounts = triples.map(function (x) { return x * 3; });
+    var seq = buildRemovalSeq(itemCounts, rng); // 局部品类序号的消除顺序
+    var n = seq.length;
+    var items = [];
+    for (var p = 0; p < n; p++) {
+      // 位置落在 0.5 格网格上，略向中心收拢，像随手堆在房间中央的一堆杂物
+      var ux = (rng() + rng()) / 2, uy = (rng() + rng()) / 2;
+      var x = Math.round(ux * (cfg.w - 1) * 2) / 2;
+      var y = Math.round(uy * (cfg.h - 1) * 2) / 2;
+      items.push({
+        id: p,
+        type: TYPES[typeIdxs[seq[p]]].id,
+        x: x, y: y,
+        z: n - 1 - p // 先消除的在最上层
+      });
+    }
+    return {
+      idx: idx, w: cfg.w, h: cfg.h, triples: cfg.t, typeCount: cfg.k,
+      items: items,
+      solution: items.map(function (it) { return it.id; }) // id 即消除顺序
+    };
+  }
+
+  /* ---------- 对局规则 ---------- */
+  var TRAY_SIZE = 7;
+  function overlaps(a, b) {
+    return Math.abs(a.x - b.x) < 0.99 && Math.abs(a.y - b.y) < 0.99;
+  }
+  function createState(level) {
+    return {
+      level: level,
+      items: level.items.map(function (it) {
+        return { id: it.id, type: it.type, x: it.x, y: it.y, z: it.z, taken: false };
+      }),
+      tray: [],          // type id 数组
+      status: 'playing', // playing | won | lost
+      moves: 0
+    };
+  }
+  function isFree(state, item) {
+    if (item.taken) return false;
+    for (var i = 0; i < state.items.length; i++) {
+      var o = state.items[i];
+      if (!o.taken && o.id !== item.id && o.z > item.z && overlaps(o, item)) return false;
+    }
+    return true;
+  }
+  function freeItems(state) {
+    return state.items.filter(function (it) { return isFree(state, it); });
+  }
+  function remainingCount(state) {
+    var c = 0;
+    state.items.forEach(function (it) { if (!it.taken) c++; });
+    return c;
+  }
+  /* 点击一件物品。返回 {ok, reason?, cleared, status} */
+  function clickItem(state, id) {
+    if (state.status !== 'playing') return { ok: false, reason: 'over' };
+    var item = null;
+    for (var i = 0; i < state.items.length; i++) if (state.items[i].id === id) item = state.items[i];
+    if (!item || item.taken) return { ok: false, reason: 'gone' };
+    if (!isFree(state, item)) return { ok: false, reason: 'blocked' };
+    item.taken = true;
+    state.moves++;
+    state.tray.push(item.type);
+    var cleared = false;
+    if (trayCountOf(state.tray, item.type) === 3) {
+      state.tray = state.tray.filter(function (x) { return x !== item.type; });
+      cleared = true;
+    }
+    if (remainingCount(state) === 0) state.status = 'won';
+    else if (state.tray.length >= TRAY_SIZE) state.status = 'lost';
+    return { ok: true, cleared: cleared, status: state.status };
+  }
+
+  /* 回放一条消除顺序，逐步用真实规则校验（构造解验证） */
+  function replay(level, order) {
+    var st = createState(level);
+    for (var i = 0; i < order.length; i++) {
+      var r = clickItem(st, order[i]);
+      if (!r.ok) return { ok: false, atStep: i, reason: r.reason, status: st.status };
+    }
+    return { ok: st.status === 'won', status: st.status };
+  }
+
+  /* ---------- 独立求解器（DFS + 记忆化，规则与对局完全一致） ---------- */
+  function solve(level, budget) {
+    budget = budget || 300000;
+    var items = level.items;
+    var n = items.length;
+    var coverers = items.map(function (it) {
+      var list = [];
+      items.forEach(function (o) { if (o.z > it.z && overlaps(o, it)) list.push(o.id); });
+      return list;
+    });
+    var nodes = 0;
+    var memo = {};
+    var taken = new Array(n).fill(false);
+    var takenCount = 0;
+
+    function trayAfter(tray, type) {
+      var t = tray.concat([type]);
+      if (trayCountOf(t, type) === 3) t = t.filter(function (x) { return x !== type; });
+      return t;
+    }
+    function dfs(tray) {
+      if (takenCount === n) return [];
+      if (++nodes > budget) return null;
+      var key = taken.join('') + '|' + tray.slice().sort().join(',');
+      if (memo[key]) return null;
+      // 当前可点
+      var free = [];
+      for (var i = 0; i < n; i++) {
+        if (taken[i]) continue;
+        var blocked = false;
+        for (var j = 0; j < coverers[i].length; j++) if (!taken[coverers[i][j]]) { blocked = true; break; }
+        if (!blocked) free.push(items[i]);
+      }
+      // 启发排序：能凑三 > 能解锁更多 > 层高
+      var scored = free.map(function (it) {
+        var s = 0;
+        var tc = trayCountOf(tray, it.type);
+        if (tc === 2) s += 1000; else if (tc === 1) s += 100;
+        for (var g = 0; g < n; g++) {
+          if (taken[g] || g === it.id) continue;
+          var cov = coverers[g];
+          if (cov.indexOf(it.id) < 0) continue;
+          var lastOne = true;
+          for (var q = 0; q < cov.length; q++) if (cov[q] !== it.id && !taken[cov[q]]) { lastOne = false; break; }
+          if (lastOne) s += 10;
+        }
+        return { it: it, s: s + it.z * 0.01 };
+      });
+      scored.sort(function (a, b) { return b.s - a.s; });
+      for (var m = 0; m < scored.length; m++) {
+        var it2 = scored[m].it;
+        var nt = trayAfter(tray, it2.type);
+        if (nt.length >= TRAY_SIZE && takenCount + 1 < n) continue; // 这一步会塞满栏且未终局
+        taken[it2.id] = true; takenCount++;
+        var rest = dfs(nt);
+        taken[it2.id] = false; takenCount--;
+        if (rest) return [it2.id].concat(rest);
+        if (nodes > budget) return null;
+      }
+      memo[key] = true;
+      return null;
+    }
+    var order = dfs([]);
+    return { order: order, nodes: nodes, budgetExceeded: nodes > budget && !order };
+  }
+
+  /* 360px 宽屏下单格像素（与界面同一公式），用于点位校验 */
+  function tilePx(viewportW, level) {
+    return (viewportW - 24) / (level.w + 0.7);
+  }
+
+  var api = {
+    TYPES: TYPES, TYPE_BY_ID: TYPE_BY_ID, LEVELS: LEVELS,
+    CATS: CATS, FURNITURE: FURNITURE,
+    TRAY_SIZE: TRAY_SIZE, REPLAY_REWARD: REPLAY_REWARD,
+    rewardFor: rewardFor,
+    genLevel: genLevel, createState: createState,
+    isFree: isFree, freeItems: freeItems, remainingCount: remainingCount,
+    clickItem: clickItem, replay: replay, solve: solve,
+    overlaps: overlaps, tilePx: tilePx, mulberry32: mulberry32
+  };
+  global.CatLogic = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* 《猫屋收纳》绘制层：全部图形用 Canvas 矢量路径手绘，不用任何图片资源。
+ * 画风：圆润、暖色、柔和描边。坐标约定：每个绘制函数在以 (0,0) 为中心、
+ * 边长 s 的方框内作画，调用方先 translate/scale。 */
+(function (global) {
+  'use strict';
+  var L = global.CatLogic;
+
+  function rr(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function circle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
+  function ellipse(ctx, x, y, rx, ry) { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); }
+  function line(ctx, x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+
+  /* ---------------- 物品图标 ---------------- */
+  function drawIcon(ctx, type, s) {
+    var T = L.TYPE_BY_ID[type];
+    var c = T.color, d = T.dark;
+    var u = s / 100; // 以 100 为设计单位
+    ctx.save();
+    ctx.scale(u, u);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    switch (type) {
+      case 'yarn': { // 毛线球 + 织针
+        ctx.strokeStyle = '#a89a86'; ctx.lineWidth = 5;
+        line(ctx, 12, -34, 38, 8); line(ctx, -2, -40, 30, -2);
+        ctx.fillStyle = '#a89a86';
+        circle(ctx, 13, -36, 4.5); ctx.fill(); circle(ctx, -3, -42, 4.5); ctx.fill();
+        ctx.fillStyle = c; circle(ctx, -4, 8, 34); ctx.fill();
+        ctx.strokeStyle = d; ctx.lineWidth = 3.4;
+        ctx.beginPath(); ctx.arc(-4, 8, 34, -2.4, -0.7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(-4, 8, 34, 0.5, 2.1); ctx.stroke();
+        ctx.beginPath(); ctx.arc(-16, 6, 22, -1.2, 1.4); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-36, 20); ctx.quadraticCurveTo(-4, 34, 28, 16); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(24, 34); ctx.quadraticCurveTo(38, 44, 30, 50); ctx.stroke();
+        break;
+      }
+      case 'cup': { // 茶杯
+        ctx.strokeStyle = 'rgba(120,140,150,0.55)'; ctx.lineWidth = 3.4;
+        ctx.beginPath(); ctx.moveTo(-14, -34); ctx.quadraticCurveTo(-8, -44, -14, -52); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(4, -34); ctx.quadraticCurveTo(10, -44, 4, -52); ctx.stroke();
+        ctx.fillStyle = '#fdfaf3'; ellipse(ctx, 0, 34, 36, 7); ctx.fill();
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.moveTo(-28, -22); ctx.lineTo(28, -22);
+        ctx.quadraticCurveTo(26, 16, 8, 22); ctx.lineTo(-8, 22);
+        ctx.quadraticCurveTo(-26, 16, -28, -22); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = d; ctx.lineWidth = 4.4;
+        ctx.beginPath(); ctx.arc(32, -6, 11, -1.2, 1.5); ctx.stroke();
+        ctx.fillStyle = '#c98d54'; ellipse(ctx, 0, -22, 28, 5.5); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.5)'; ellipse(ctx, -10, -8, 7, 12); ctx.fill();
+        break;
+      }
+      case 'book': { // 书本
+        ctx.fillStyle = d; rr(ctx, -30, -38, 56, 74, 6); ctx.fill();
+        ctx.fillStyle = '#fdf6e3'; rr(ctx, -22, -32, 48, 62, 4); ctx.fill();
+        ctx.fillStyle = c; rr(ctx, -30, -38, 14, 74, 6); ctx.fill();
+        ctx.strokeStyle = '#d8c9a3'; ctx.lineWidth = 3;
+        line(ctx, -6, -16, 18, -16); line(ctx, -6, -2, 18, -2); line(ctx, -6, 12, 14, 12);
+        ctx.fillStyle = '#e8b04b'; circle(ctx, -23, 0, 4.6); ctx.fill();
+        break;
+      }
+      case 'plant': { // 盆栽
+        ctx.fillStyle = c;
+        ctx.save(); ctx.translate(-14, -24); ctx.rotate(-0.5); ellipse(ctx, 0, 0, 9, 20); ctx.fill(); ctx.restore();
+        ctx.save(); ctx.translate(14, -24); ctx.rotate(0.5); ellipse(ctx, 0, 0, 9, 20); ctx.fill(); ctx.restore();
+        ellipse(ctx, 0, -34, 10, 22); ctx.fill();
+        ctx.strokeStyle = d; ctx.lineWidth = 3.4; line(ctx, 0, -6, 0, -30);
+        ctx.fillStyle = '#c96f4a';
+        ctx.beginPath(); ctx.moveTo(-24, 2); ctx.lineTo(24, 2); ctx.lineTo(18, 38); ctx.quadraticCurveTo(0, 44, -18, 38); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#a8542f'; rr(ctx, -27, -4, 54, 10, 4); ctx.fill();
+        break;
+      }
+      case 'fishjar': { // 鱼干罐
+        ctx.fillStyle = 'rgba(190,220,225,0.65)'; rr(ctx, -26, -28, 52, 66, 12); ctx.fill();
+        ctx.strokeStyle = '#9db8bc'; ctx.lineWidth = 3; rr(ctx, -26, -28, 52, 66, 12); ctx.stroke();
+        ctx.fillStyle = '#b0894a';
+        ctx.beginPath(); // 小鱼干
+        ctx.moveTo(-14, 8); ctx.quadraticCurveTo(0, -4, 14, 6); ctx.quadraticCurveTo(0, 14, -14, 8); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(14, 6); ctx.lineTo(22, -2); ctx.lineTo(22, 14); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#7a5c26'; circle(ctx, -6, 5, 2.4); ctx.fill();
+        ctx.fillStyle = c; rr(ctx, -29, -40, 58, 14, 6); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)'; rr(ctx, -19, -20, 7, 48, 3.5); ctx.fill();
+        break;
+      }
+      case 'clock': { // 闹钟
+        ctx.fillStyle = c;
+        circle(ctx, -22, -28, 10); ctx.fill(); circle(ctx, 22, -28, 10); ctx.fill();
+        ctx.strokeStyle = d; ctx.lineWidth = 4; line(ctx, -16, -22, -8, -12); line(ctx, 16, -22, 8, -12);
+        ctx.fillStyle = c; circle(ctx, 0, 4, 34); ctx.fill();
+        ctx.fillStyle = '#fdfaf3'; circle(ctx, 0, 4, 26); ctx.fill();
+        ctx.strokeStyle = '#5b4a3a'; ctx.lineWidth = 4;
+        line(ctx, 0, 4, 0, -12); line(ctx, 0, 4, 12, 10);
+        ctx.fillStyle = '#5b4a3a'; circle(ctx, 0, 4, 3.4); ctx.fill();
+        ctx.strokeStyle = d; ctx.lineWidth = 5; line(ctx, -18, 32, -24, 42); line(ctx, 18, 32, 24, 42);
+        break;
+      }
+      case 'sock': { // 袜子
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.moveTo(-16, -40); ctx.lineTo(10, -40); ctx.lineTo(10, 2);
+        ctx.quadraticCurveTo(10, 14, 20, 22); ctx.quadraticCurveTo(32, 32, 24, 42);
+        ctx.quadraticCurveTo(16, 50, 2, 44); ctx.lineTo(-14, 34);
+        ctx.quadraticCurveTo(-20, 28, -18, 14); ctx.lineTo(-16, -40); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fdfaf3'; rr(ctx, -16, -40, 26, 11, 4); ctx.fill();
+        ctx.strokeStyle = d; ctx.lineWidth = 3.4;
+        ctx.beginPath(); ctx.moveTo(-15, -12); ctx.quadraticCurveTo(0, -8, 11, -14); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-14, 2); ctx.quadraticCurveTo(0, 6, 12, 0); ctx.stroke();
+        ctx.fillStyle = d; ellipse(ctx, 8, 40, 12, 7); ctx.fill();
+        break;
+      }
+      case 'teapot': { // 茶壶
+        ctx.fillStyle = c;
+        ellipse(ctx, 0, 8, 34, 26); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-30, -2); ctx.quadraticCurveTo(-48, -8, -44, -24); ctx.quadraticCurveTo(-32, -22, -26, -12); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = c; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.arc(36, 0, 12, -1.1, 1.3); ctx.stroke();
+        ctx.fillStyle = d; ellipse(ctx, 0, -16, 16, 6); ctx.fill();
+        ctx.fillStyle = d; circle(ctx, 0, -22, 5.5); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ellipse(ctx, -13, 0, 8, 13); ctx.fill();
+        ctx.fillStyle = d; ellipse(ctx, 0, 33, 20, 4.5); ctx.fill();
+        break;
+      }
+      case 'candle': { // 蜡烛
+        ctx.fillStyle = '#f6a83c';
+        ctx.beginPath(); ctx.moveTo(0, -46); ctx.quadraticCurveTo(12, -28, 8, -16); ctx.quadraticCurveTo(4, -6, 0, -6);
+        ctx.quadraticCurveTo(-4, -6, -8, -16); ctx.quadraticCurveTo(-12, -28, 0, -46); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffd98a'; ellipse(ctx, 0, -14, 4.4, 7); ctx.fill();
+        ctx.fillStyle = '#fdf6ea'; rr(ctx, -13, -4, 26, 40, 7); ctx.fill();
+        ctx.fillStyle = '#e8d9c0'; ctx.beginPath(); ctx.moveTo(-13, 4); ctx.quadraticCurveTo(-6, 12, -6, 2); ctx.lineTo(-6, -4); ctx.lineTo(-13, -4); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = c; ellipse(ctx, 0, 40, 30, 8); ctx.fill();
+        ctx.fillStyle = d; ellipse(ctx, 0, 37, 30, 8); ctx.fill();
+        break;
+      }
+      case 'bell': { // 铃铛
+        ctx.strokeStyle = d; ctx.lineWidth = 4.4;
+        ctx.beginPath(); ctx.arc(0, -34, 8, Math.PI, 0); ctx.stroke();
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.moveTo(0, -36);
+        ctx.quadraticCurveTo(24, -34, 26, -2);
+        ctx.quadraticCurveTo(27, 16, 34, 26); ctx.lineTo(-34, 26);
+        ctx.quadraticCurveTo(-27, 16, -26, -2);
+        ctx.quadraticCurveTo(-24, -34, 0, -36); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = d; rr(ctx, -34, 24, 68, 9, 4.5); ctx.fill();
+        ctx.fillStyle = d; circle(ctx, 0, 20, 6); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.5)'; ellipse(ctx, -13, -12, 6, 12); ctx.fill();
+        break;
+      }
+      case 'milk': { // 牛奶瓶
+        ctx.fillStyle = 'rgba(200,224,232,0.7)';
+        ctx.beginPath();
+        ctx.moveTo(-10, -34); ctx.lineTo(10, -34); ctx.lineTo(13, -18);
+        ctx.quadraticCurveTo(22, -8, 22, 6); ctx.lineTo(22, 34);
+        ctx.quadraticCurveTo(22, 42, 14, 42); ctx.lineTo(-14, 42);
+        ctx.quadraticCurveTo(-22, 42, -22, 34); ctx.lineTo(-22, 6);
+        ctx.quadraticCurveTo(-22, -8, -13, -18); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fdfaf3';
+        ctx.beginPath();
+        ctx.moveTo(-19, -2); ctx.lineTo(19, -2); ctx.lineTo(19, 33);
+        ctx.quadraticCurveTo(19, 39, 13, 39); ctx.lineTo(-13, 39);
+        ctx.quadraticCurveTo(-19, 39, -19, 33); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = c; rr(ctx, -22, -8, 44, 16, 4); ctx.fill();
+        ctx.fillStyle = '#c95d63'; rr(ctx, -12, -44, 24, 11, 4); ctx.fill();
+        break;
+      }
+      case 'ball': { // 皮球
+        ctx.fillStyle = c; circle(ctx, 0, 2, 36); ctx.fill();
+        ctx.strokeStyle = '#fdfaf3'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(0, 2, 36, -0.5, 1.1); ctx.stroke();
+        ctx.beginPath(); ctx.arc(-30, 30, 30, -1.4, -0.2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-8, -32); ctx.quadraticCurveTo(6, 0, -4, 36); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.5)'; circle(ctx, -13, -12, 8); ctx.fill();
+        break;
+      }
+    }
+    ctx.restore();
+  }
+
+  /* ---------------- 小物件：星星 / 小鱼（粒子与装饰） ---------------- */
+  function drawStar(ctx, x, y, r, color) {
+    ctx.save(); ctx.translate(x, y); ctx.fillStyle = color;
+    ctx.beginPath();
+    for (var i = 0; i < 10; i++) {
+      var rad = i % 2 === 0 ? r : r * 0.45;
+      var a = -Math.PI / 2 + i * Math.PI / 5;
+      var px = Math.cos(a) * rad, py = Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  function drawFishShape(ctx, x, y, s, color) {
+    ctx.save(); ctx.translate(x, y); ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(-s, 0); ctx.quadraticCurveTo(0, -s * 0.72, s * 0.7, 0);
+    ctx.quadraticCurveTo(0, s * 0.72, -s, 0); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(s * 0.7, 0); ctx.lineTo(s * 1.25, -s * 0.55); ctx.lineTo(s * 1.25, s * 0.55); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff8ec'; ctx.beginPath(); ctx.arc(-s * 0.42, -s * 0.08, s * 0.13, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  /* ---------------- 猫咪（趴卧团子姿势） ----------------
+   * opts: { eyeOpen: 0..1, breath: -1..1, happy: bool } */
+  function drawCat(ctx, cat, s, opts) {
+    opts = opts || {};
+    var eyeOpen = opts.eyeOpen == null ? 1 : opts.eyeOpen;
+    var breath = opts.breath || 0;
+    ctx.save();
+    ctx.scale(s / 100, s / 100);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // 影子
+    ctx.fillStyle = 'rgba(120,90,60,0.18)'; ellipse(ctx, 2, 40, 40, 9); ctx.fill();
+    // 尾巴（绕到身前，尾尖随呼吸轻摆由调用方旋转不做，这里静态卷尾）
+    ctx.strokeStyle = cat.base; ctx.lineWidth = 11;
+    ctx.beginPath(); ctx.arc(16, 22, 26, 0.5, 2.4); ctx.stroke();
+    ctx.strokeStyle = cat.dark; ctx.lineWidth = 11;
+    ctx.beginPath(); ctx.arc(16, 22, 26, 2.15, 2.4); ctx.stroke();
+    // 身体（呼吸起伏）
+    ctx.save();
+    ctx.translate(2, 14); ctx.scale(1, 1 + breath * 0.03);
+    ctx.fillStyle = cat.base; ellipse(ctx, 0, 0, 38, 25); ctx.fill();
+    ctx.restore();
+    // 花纹（裁剪在身体内）
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(2, 14, 38, 25, 0, 0, Math.PI * 2); ctx.clip();
+    if (cat.id === 'orange' || cat.id === 'tabby') {
+      ctx.strokeStyle = cat.dark; ctx.lineWidth = 5; ctx.globalAlpha = 0.55;
+      [-16, 0, 16].forEach(function (dx) {
+        ctx.beginPath(); ctx.arc(2 + dx, -6, 12, 0.4, 2.2); ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+    } else if (cat.id === 'cow') {
+      ctx.fillStyle = cat.dark;
+      ellipse(ctx, 18, 2, 13, 10); ctx.fill();
+      ellipse(ctx, -14, 22, 11, 8); ctx.fill();
+    } else if (cat.id === 'calico') {
+      ctx.fillStyle = cat.patch; ellipse(ctx, 16, 0, 12, 10); ctx.fill();
+      ctx.fillStyle = cat.dark; ellipse(ctx, -12, 24, 10, 7); ctx.fill();
+    } else if (cat.id === 'ragdoll') {
+      ctx.fillStyle = cat.dark; ctx.globalAlpha = 0.5;
+      ellipse(ctx, 26, 18, 12, 9); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+    // 肚皮
+    ctx.fillStyle = cat.belly; ellipse(ctx, 0, 30, 20, 9); ctx.fill();
+    // 前爪
+    ctx.fillStyle = cat.base;
+    ellipse(ctx, -24, 34, 10, 6); ctx.fill();
+    ellipse(ctx, -6, 36, 10, 6); ctx.fill();
+    ctx.strokeStyle = cat.dark; ctx.lineWidth = 2; ctx.globalAlpha = 0.6;
+    line(ctx, -27, 30, -27, 37); line(ctx, -9, 32, -9, 39);
+    ctx.globalAlpha = 1;
+    // 头
+    var hx = -22, hy = -2;
+    ctx.fillStyle = cat.base;
+    // 耳朵
+    ctx.beginPath(); ctx.moveTo(hx - 15, hy - 12); ctx.lineTo(hx - 12, hy - 28); ctx.lineTo(hx - 1, hy - 17); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(hx + 15, hy - 12); ctx.lineTo(hx + 12, hy - 28); ctx.lineTo(hx + 1, hy - 17); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#f6c9c0';
+    ctx.beginPath(); ctx.moveTo(hx - 12, hy - 14); ctx.lineTo(hx - 10.5, hy - 23); ctx.lineTo(hx - 3.5, hy - 16.5); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(hx + 12, hy - 14); ctx.lineTo(hx + 10.5, hy - 23); ctx.lineTo(hx + 3.5, hy - 16.5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = cat.base; circle(ctx, hx, hy, 19); ctx.fill();
+    // 头部花纹
+    ctx.save();
+    ctx.beginPath(); ctx.arc(hx, hy, 19, 0, Math.PI * 2); ctx.clip();
+    if (cat.id === 'orange' || cat.id === 'tabby') {
+      ctx.strokeStyle = cat.dark; ctx.lineWidth = 3.6; ctx.globalAlpha = 0.6;
+      [-7, 0, 7].forEach(function (dx) { line(ctx, hx + dx, hy - 19, hx + dx, hy - 11); });
+      ctx.globalAlpha = 1;
+    } else if (cat.id === 'cow') {
+      ctx.fillStyle = cat.dark; ellipse(ctx, hx + 11, hy - 9, 9, 8); ctx.fill();
+    } else if (cat.id === 'calico') {
+      ctx.fillStyle = cat.patch; ellipse(ctx, hx - 11, hy - 8, 8, 8); ctx.fill();
+      ctx.fillStyle = cat.dark; ellipse(ctx, hx + 12, hy + 4, 6, 6); ctx.fill();
+    } else if (cat.id === 'ragdoll') {
+      ctx.fillStyle = cat.dark; ctx.globalAlpha = 0.75;
+      ellipse(ctx, hx - 10, hy + 2, 7, 9); ctx.fill();
+      ellipse(ctx, hx + 10, hy + 2, 7, 9); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (cat.id === 'black') {
+      ctx.fillStyle = cat.belly; ellipse(ctx, hx, hy + 12, 7, 5); ctx.fill();
+    }
+    ctx.restore();
+    // 脸
+    ctx.strokeStyle = cat.eye; ctx.fillStyle = cat.eye; ctx.lineWidth = 2.6;
+    if (opts.happy || eyeOpen < 0.25) { // 闭眼（开心/睡觉）
+      ctx.beginPath(); ctx.arc(hx - 8, hy + 1, 4.4, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+      ctx.beginPath(); ctx.arc(hx + 8, hy + 1, 4.4, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    } else { // 睁眼（可眨眼：按 eyeOpen 压扁）
+      ctx.save(); ctx.translate(hx - 8, hy); ctx.scale(1, Math.max(eyeOpen, 0.12));
+      ctx.beginPath(); ctx.arc(0, 0, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      ctx.save(); ctx.translate(hx + 8, hy); ctx.scale(1, Math.max(eyeOpen, 0.12));
+      ctx.beginPath(); ctx.arc(0, 0, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      ctx.fillStyle = '#fff';
+      circle(ctx, hx - 9.2, hy - 1.4, 1.2); ctx.fill();
+      circle(ctx, hx + 6.8, hy - 1.4, 1.2); ctx.fill();
+    }
+    // 鼻子 + 嘴
+    ctx.fillStyle = '#e58a8a';
+    ctx.beginPath(); ctx.moveTo(hx - 3, hy + 6); ctx.lineTo(hx + 3, hy + 6); ctx.lineTo(hx, hy + 9.4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = cat.eye; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(hx - 3.4, hy + 9, 3.4, 0.15, Math.PI * 0.75); ctx.stroke();
+    ctx.beginPath(); ctx.arc(hx + 3.4, hy + 9, 3.4, Math.PI * 0.25, Math.PI * 0.85); ctx.stroke();
+    // 胡须
+    ctx.strokeStyle = cat.dark; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.55;
+    line(ctx, hx - 26, hy + 4, hx - 15, hy + 6); line(ctx, hx - 25, hy + 10, hx - 15, hy + 9);
+    line(ctx, hx + 26, hy + 4, hx + 15, hy + 6); line(ctx, hx + 25, hy + 10, hx + 15, hy + 9);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  /* ---------------- 家具 ---------------- */
+  function drawFurniture(ctx, id, s) {
+    ctx.save();
+    ctx.scale(s / 100, s / 100);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    switch (id) {
+      case 'rug': {
+        ctx.fillStyle = '#e8956d'; ellipse(ctx, 0, 8, 44, 26); ctx.fill();
+        ctx.fillStyle = '#f2b183'; ellipse(ctx, 0, 8, 34, 19); ctx.fill();
+        ctx.fillStyle = '#fdf0dd'; ellipse(ctx, 0, 8, 23, 12); ctx.fill();
+        ctx.fillStyle = '#e8956d'; ellipse(ctx, 0, 8, 10, 5.5); ctx.fill();
+        break;
+      }
+      case 'cushion': {
+        ctx.fillStyle = 'rgba(120,90,60,0.18)'; ellipse(ctx, 0, 30, 38, 8); ctx.fill();
+        ctx.fillStyle = '#9fc8b5'; rr(ctx, -36, -8, 72, 36, 14); ctx.fill();
+        ctx.fillStyle = '#b7dac9'; rr(ctx, -36, -8, 72, 14, 7); ctx.fill();
+        ctx.fillStyle = '#7ba892';
+        circle(ctx, -14, 10, 2.6); ctx.fill(); circle(ctx, 14, 10, 2.6); ctx.fill(); circle(ctx, 0, 10, 2.6); ctx.fill();
+        break;
+      }
+      case 'lamp': {
+        ctx.fillStyle = '#8a6f55'; rr(ctx, -4, -6, 8, 38, 3); ctx.fill();
+        ctx.fillStyle = '#6f5138'; ellipse(ctx, 0, 34, 18, 6); ctx.fill();
+        var grad = ctx.createRadialGradient(0, -22, 4, 0, -22, 44);
+        grad.addColorStop(0, 'rgba(255,214,130,0.55)'); grad.addColorStop(1, 'rgba(255,214,130,0)');
+        ctx.fillStyle = grad; circle(ctx, 0, -22, 44); ctx.fill();
+        ctx.fillStyle = '#f6b352';
+        ctx.beginPath(); ctx.moveTo(-17, -8); ctx.lineTo(17, -8); ctx.lineTo(11, -38); ctx.lineTo(-11, -38); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffd98a'; ellipse(ctx, 0, -8, 17, 4.4); ctx.fill();
+        break;
+      }
+      case 'tree': {
+        ctx.fillStyle = '#b08968';
+        rr(ctx, -7, -34, 14, 66, 6); ctx.fill();
+        ctx.fillStyle = '#9fc8b5'; ellipse(ctx, 0, -36, 30, 11); ctx.fill();
+        ctx.fillStyle = '#b7dac9'; ellipse(ctx, 0, -38, 30, 10); ctx.fill();
+        ctx.fillStyle = '#9fc8b5'; ellipse(ctx, -16, 8, 24, 9); ctx.fill();
+        ctx.fillStyle = '#b7dac9'; ellipse(ctx, -16, 6, 24, 8); ctx.fill();
+        ctx.fillStyle = '#8a6f55'; ellipse(ctx, 0, 36, 30, 8); ctx.fill();
+        ctx.strokeStyle = '#8a6f55'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(20, -34); ctx.quadraticCurveTo(28, -22, 24, -12); ctx.stroke();
+        ctx.fillStyle = '#e8836b'; circle(ctx, 24, -8, 6); ctx.fill();
+        break;
+      }
+    }
+    ctx.restore();
+  }
+
+  global.CatDraw = {
+    drawIcon: drawIcon, drawCat: drawCat, drawFurniture: drawFurniture,
+    drawStar: drawStar, drawFishShape: drawFishShape, rr: rr
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = global.CatDraw;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* 《猫屋收纳》音效：全部 WebAudio 实时合成，无音频文件。
+ * pop（拿起）/ ding（消除）/ thud（被压住）/ win / fail / purr（呼噜）/ meow（领养） */
+(function (global) {
+  'use strict';
+  var ctx = null;
+  var master = null;
+
+  function ensure() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
+    var AC = global.AudioContext || global.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.5;
+    master.connect(ctx.destination);
+    return ctx;
+  }
+  function tone(o) {
+    if (!ensure()) return;
+    var t0 = ctx.currentTime + (o.delay || 0);
+    var osc = ctx.createOscillator();
+    var g = ctx.createGain();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(o.f0, t0);
+    if (o.f1) osc.frequency.exponentialRampToValueAtTime(Math.max(o.f1, 1), t0 + o.dur);
+    var v = o.vol || 0.3;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(v, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + o.dur);
+    osc.connect(g); g.connect(master);
+    osc.start(t0); osc.stop(t0 + o.dur + 0.05);
+  }
+  function noiseBurst(dur, freq, vol, delay) {
+    if (!ensure()) return;
+    var t0 = ctx.currentTime + (delay || 0);
+    var len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = ctx.createBufferSource(); src.buffer = buf;
+    var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq;
+    var g = ctx.createGain(); g.gain.value = vol;
+    src.connect(f); f.connect(g); g.connect(master);
+    src.start(t0);
+  }
+
+  var Snd = {
+    ensure: ensure,
+    pop: function () { // 拿起：清脆上扬
+      tone({ f0: 520, f1: 940, dur: 0.09, type: 'sine', vol: 0.32 });
+      tone({ f0: 1180, f1: 1500, dur: 0.05, type: 'triangle', vol: 0.12, delay: 0.015 });
+    },
+    ding: function () { // 三消：叮 + 亮音
+      tone({ f0: 987, dur: 0.16, type: 'sine', vol: 0.3 });
+      tone({ f0: 1318, dur: 0.22, type: 'sine', vol: 0.26, delay: 0.055 });
+      tone({ f0: 1975, dur: 0.26, type: 'triangle', vol: 0.12, delay: 0.1 });
+      noiseBurst(0.05, 6000, 0.05, 0.02);
+    },
+    thud: function () { // 被压住：闷响
+      tone({ f0: 130, f1: 62, dur: 0.13, type: 'sine', vol: 0.4 });
+      noiseBurst(0.07, 500, 0.16);
+    },
+    click: function () {
+      tone({ f0: 700, f1: 760, dur: 0.045, type: 'triangle', vol: 0.16 });
+    },
+    win: function () { // 过关小调
+      var notes = [523, 659, 784, 1047, 784, 1047];
+      notes.forEach(function (f, i) {
+        tone({ f0: f, dur: 0.22, type: 'triangle', vol: 0.26, delay: i * 0.09 });
+      });
+      tone({ f0: 1318, dur: 0.4, type: 'sine', vol: 0.16, delay: 0.56 });
+    },
+    fail: function () { // 温柔失败：缓降，不吓人
+      tone({ f0: 392, dur: 0.25, type: 'sine', vol: 0.22 });
+      tone({ f0: 330, dur: 0.25, type: 'sine', vol: 0.22, delay: 0.16 });
+      tone({ f0: 262, dur: 0.42, type: 'sine', vol: 0.2, delay: 0.32 });
+    },
+    meow: function () { // 领养：软软一声喵
+      tone({ f0: 620, f1: 880, dur: 0.16, type: 'triangle', vol: 0.24 });
+      tone({ f0: 880, f1: 470, dur: 0.26, type: 'triangle', vol: 0.22, delay: 0.15 });
+    },
+    purr: function () { // 呼噜：低频 + 振幅颤动，约 1.4 秒
+      if (!ensure()) return;
+      var t0 = ctx.currentTime;
+      var osc = ctx.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = 52;
+      var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240;
+      var g = ctx.createGain(); g.gain.value = 0;
+      var lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 13;
+      var lfoG = ctx.createGain(); lfoG.gain.value = 0.05;
+      lfo.connect(lfoG); lfoG.connect(g.gain);
+      osc.connect(f); f.connect(g); g.connect(master);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.11, t0 + 0.15);
+      g.gain.setValueAtTime(0.11, t0 + 1.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.45);
+      osc.start(t0); lfo.start(t0);
+      osc.stop(t0 + 1.5); lfo.stop(t0 + 1.5);
+    }
+  };
+  global.CatSnd = Snd;
+  if (typeof module !== 'undefined' && module.exports) module.exports = Snd;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* 《猫屋收纳》主程序：存档 / 三个界面 / 对局动画 / 小家场景 */
+(function () {
+  'use strict';
+  var L = window.CatLogic, D = window.CatDraw, S = window.CatSnd;
+  var DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  var SAVE_KEY = 'cathouse_save_v1';
+
+  function $(id) { return document.getElementById(id); }
+
+  /* ---------------- 存档 ---------------- */
+  function loadSave() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (s && typeof s.fish === 'number') {
+        s.cleared = s.cleared || {}; s.cats = s.cats || []; s.furniture = s.furniture || [];
+        return s;
+      }
+    } catch (e) {}
+    return { fish: 0, cleared: {}, cats: [], furniture: [] };
+  }
+  var save = loadSave();
+  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+  function updateFish() { $('fishCount').textContent = save.fish; }
+
+  /* ---------------- 界面切换 ---------------- */
+  var screen = 'home';
+  function showScreen(name) {
+    screen = name;
+    ['home', 'levels', 'play'].forEach(function (n) {
+      $('screen-' + n).classList.toggle('active', n === name);
+    });
+    $('tabHome').classList.toggle('active', name === 'home');
+    $('tabLevels').classList.toggle('active', name === 'levels');
+    if (name === 'home') { renderShop(); renderHomeHint(); }
+    if (name === 'levels') renderLevels();
+  }
+
+  /* ---------------- 小家场景 ---------------- */
+  var homeCanvas = $('homeCanvas'), hctx = homeCanvas.getContext('2d');
+  var homeSpots = []; // {x,y,r,catId}
+  var catHappyUntil = {};
+
+  function fitHome() {
+    var w = homeCanvas.clientWidth || homeCanvas.parentElement.clientWidth;
+    var h = Math.round(w * 0.78);
+    if (homeCanvas.width !== Math.round(w * DPR) || homeCanvas.height !== Math.round(h * DPR)) {
+      homeCanvas.width = Math.round(w * DPR); homeCanvas.height = Math.round(h * DPR);
+      homeCanvas.style.height = h + 'px';
+    }
+    return { w: w, h: h };
+  }
+  function catById(id) { for (var i = 0; i < L.CATS.length; i++) if (L.CATS[i].id === id) return L.CATS[i]; return null; }
+  function hasFurn(id) { return save.furniture.indexOf(id) >= 0; }
+
+  function drawHome(now) {
+    var dim = fitHome(), W = dim.w, H = dim.h;
+    var ctx = hctx;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    // 墙
+    var wall = ctx.createLinearGradient(0, 0, 0, H * 0.7);
+    wall.addColorStop(0, '#faf0dc'); wall.addColorStop(1, '#f3e2c4');
+    ctx.fillStyle = wall; ctx.fillRect(0, 0, W, H);
+    // 地板
+    var floorY = H * 0.68;
+    ctx.fillStyle = '#cda26d'; ctx.fillRect(0, floorY, W, H - floorY);
+    ctx.strokeStyle = 'rgba(150,110,60,0.35)'; ctx.lineWidth = 1.4;
+    for (var i = 1; i <= 3; i++) {
+      var yy = floorY + (H - floorY) * i / 3.4;
+      ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke();
+    }
+    ctx.fillStyle = '#f7ecd4'; ctx.fillRect(0, floorY - 5, W, 5);
+    // 窗（右侧拱窗，阳光）
+    var wx = W * 0.60, wy = H * 0.07, ww = W * 0.34, wh = H * 0.52;
+    ctx.fillStyle = '#b08968'; D.rr(ctx, wx - 5, wy - 5, ww + 10, wh + 10, 16); ctx.fill();
+    ctx.fillStyle = '#cfe8f2'; D.rr(ctx, wx, wy, ww, wh, 12); ctx.fill();
+    ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(wx + ww * 0.72, wy + wh * 0.3, ww * 0.13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#eaf6ee';
+    ctx.beginPath(); ctx.ellipse(wx + ww * 0.3, wy + wh * 0.78, ww * 0.3, wh * 0.1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(wx + ww * 0.75, wy + wh * 0.86, ww * 0.26, wh * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#b08968'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(wx + ww / 2, wy); ctx.lineTo(wx + ww / 2, wy + wh); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wx, wy + wh / 2); ctx.lineTo(wx + ww, wy + wh / 2); ctx.stroke();
+    // 窗帘
+    ctx.fillStyle = '#f2a18c';
+    D.rr(ctx, wx - 12, wy - 8, 16, wh * 0.7, 8); ctx.fill();
+    D.rr(ctx, wx + ww - 4, wy - 8, 16, wh * 0.7, 8); ctx.fill();
+    // 左墙小画框（一只小鱼）
+    ctx.fillStyle = '#b08968'; D.rr(ctx, W * 0.07, H * 0.1, W * 0.2, H * 0.24, 6); ctx.fill();
+    ctx.fillStyle = '#fdf6e3'; D.rr(ctx, W * 0.07 + 5, H * 0.1 + 5, W * 0.2 - 10, H * 0.24 - 10, 4); ctx.fill();
+    D.drawFishShape(ctx, W * 0.17, H * 0.22, W * 0.045, '#d9a441');
+    // 家具
+    if (hasFurn('rug')) { ctx.save(); ctx.translate(W * 0.40, H * 0.90); D.drawFurniture(ctx, 'rug', W * 0.56); ctx.restore(); }
+    if (hasFurn('lamp')) { ctx.save(); ctx.translate(W * 0.09, H * 0.62); D.drawFurniture(ctx, 'lamp', W * 0.17); ctx.restore(); }
+    if (hasFurn('tree')) { ctx.save(); ctx.translate(W * 0.93, H * 0.60); D.drawFurniture(ctx, 'tree', W * 0.24); ctx.restore(); }
+    if (hasFurn('cushion')) { ctx.save(); ctx.translate(W * 0.77, H * 0.82); D.drawFurniture(ctx, 'cushion', W * 0.30); ctx.restore(); }
+    // 猫咪落位
+    var spots = [];
+    if (hasFurn('rug')) spots.push({ x: W * 0.40, y: H * 0.86, s: W * 0.30 });
+    if (hasFurn('cushion')) spots.push({ x: W * 0.77, y: H * 0.76, s: W * 0.27 });
+    if (hasFurn('tree')) spots.push({ x: W * 0.93, y: H * 0.44, s: W * 0.20 });
+    spots.push({ x: W * 0.16, y: H * 0.90, s: W * 0.27 });
+    spots.push({ x: W * 0.62, y: H * 0.93, s: W * 0.28 });
+    spots.push({ x: W * 0.28, y: H * 0.95, s: W * 0.24 });
+    homeSpots = [];
+    save.cats.forEach(function (cid, i) {
+      var cat = catById(cid); if (!cat) return;
+      var round = Math.floor(i / spots.length);
+      var base = spots[i % spots.length];
+      var sp = { x: base.x + round * W * 0.07, y: base.y + round * H * 0.03, s: base.s * (round ? 0.88 : 1) };
+      var breath = Math.sin(now / 950 + i * 1.7);
+      var cycle = (now / 1000 + i * 2.13) % 4.4;
+      var eyeOpen = cycle > 4.12 ? 0.08 : 1;
+      var happy = (catHappyUntil[cid] || 0) > now;
+      var sleeping = i === 0 && !happy;
+      ctx.save(); ctx.translate(sp.x, sp.y);
+      D.drawCat(ctx, cat, sp.s, { eyeOpen: eyeOpen, breath: breath, happy: happy || sleeping });
+      ctx.restore();
+      if (sleeping) { // 呼呼大睡的 Z
+        var zt = (now / 1600) % 1;
+        ctx.fillStyle = 'rgba(122,96,64,' + (0.75 * (1 - zt)) + ')';
+        ctx.font = '700 ' + Math.round(sp.s * 0.16 + zt * 5) + 'px sans-serif';
+        ctx.fillText('Z', sp.x - sp.s * 0.36 + zt * 8, sp.y - sp.s * 0.42 - zt * 14);
+      }
+      homeSpots.push({ x: sp.x, y: sp.y, r: sp.s * 0.45, catId: cid });
+    });
+  }
+  homeCanvas.addEventListener('pointerdown', function (e) {
+    var rect = homeCanvas.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top;
+    for (var i = homeSpots.length - 1; i >= 0; i--) {
+      var sp = homeSpots[i];
+      var dx = px - sp.x, dy = py - sp.y;
+      if (dx * dx + dy * dy < sp.r * sp.r) {
+        catHappyUntil[sp.catId] = performance.now() + 1600;
+        S.purr();
+        return;
+      }
+    }
+  });
+  function renderHomeHint() {
+    var t = '';
+    if (!save.cats.length) t = '小家还没有猫，去闯关赚鱼干，领养第一只猫吧。';
+    else if (!save.furniture.length) t = '点一点猫咪，它会开心地打呼噜。再赚些鱼干，给小家添置家具吧。';
+    else t = '点一点猫咪，它会开心地打呼噜。';
+    $('homeHint').textContent = t;
+  }
+
+  /* ---------------- 商店 ---------------- */
+  function shopCard(drawFn, name, sub, price, owned, canBuy, onBuy) {
+    var card = document.createElement('div');
+    card.className = 'shop-card';
+    var cv = document.createElement('canvas');
+    cv.width = 168; cv.height = 168;
+    var c2 = cv.getContext('2d');
+    c2.setTransform(2, 0, 0, 2, 0, 0);
+    c2.translate(42, 42);
+    drawFn(c2);
+    card.appendChild(cv);
+    var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = name; card.appendChild(nm);
+    var sb = document.createElement('div'); sb.className = 'sub'; sb.textContent = sub; card.appendChild(sb);
+    var btn = document.createElement('button');
+    btn.className = 'buy-btn' + (owned ? ' owned' : (canBuy ? '' : ' cant'));
+    btn.textContent = owned ? '已拥有' : (price + ' 鱼干');
+    if (!owned && canBuy) btn.addEventListener('click', onBuy);
+    card.appendChild(btn);
+    return card;
+  }
+  function renderShop() {
+    var catShop = $('catShop'); catShop.innerHTML = '';
+    L.CATS.forEach(function (cat) {
+      var owned = save.cats.indexOf(cat.id) >= 0;
+      catShop.appendChild(shopCard(
+        function (c2) { D.drawCat(c2, cat, 84, { eyeOpen: 1, breath: 0 }); },
+        cat.name, owned ? '已经在小家里啦' : '领养后会住进小家',
+        cat.price, owned, save.fish >= cat.price,
+        function () {
+          save.fish -= cat.price; save.cats.push(cat.id); persist(); updateFish();
+          S.meow(); renderShop(); renderHomeHint();
+        }
+      ));
+    });
+    var furnShop = $('furnShop'); furnShop.innerHTML = '';
+    var furnSub = { rug: '铺在地板中央', cushion: '放在窗边晒太阳', lamp: '夜里暖暖的光', tree: '爬高高和磨爪子' };
+    L.FURNITURE.forEach(function (f) {
+      var owned = save.furniture.indexOf(f.id) >= 0;
+      furnShop.appendChild(shopCard(
+        function (c2) { D.drawFurniture(c2, f.id, 80); },
+        f.name, furnSub[f.id] || '',
+        f.price, owned, save.fish >= f.price,
+        function () {
+          save.fish -= f.price; save.furniture.push(f.id); persist(); updateFish();
+          S.ding(); renderShop(); renderHomeHint();
+        }
+      ));
+    });
+  }
+
+  /* ---------------- 关卡列表 ---------------- */
+  function renderLevels() {
+    var grid = $('levelGrid'); grid.innerHTML = '';
+    L.LEVELS.forEach(function (cfg, i) {
+      var done = !!save.cleared[i];
+      var locked = i > 0 && !save.cleared[i - 1];
+      var b = document.createElement('button');
+      b.className = 'lv-btn' + (done ? ' done' : '') + (locked ? ' locked' : '');
+      var n = document.createElement('div'); n.className = 'n'; n.textContent = '第 ' + (i + 1) + ' 关';
+      var s = document.createElement('div'); s.className = 's';
+      s.textContent = locked ? '先过上一关' : (done ? '已过关 · ' + cfg.t * 3 + ' 件' : cfg.t * 3 + ' 件物品');
+      b.appendChild(n); b.appendChild(s);
+      if (!locked) b.addEventListener('click', function () { S.click(); startLevel(i); });
+      grid.appendChild(b);
+    });
+  }
+
+  /* ---------------- 对局 ---------------- */
+  var board = $('board'), bctx = board.getContext('2d');
+  var fx = $('fx'), fctx = fx.getContext('2d');
+  var G = null;
+
+  function itemXY(it) {
+    return { x: (it.x + 0.35) * G.cell, y: (it.y + 0.35) * G.cell };
+  }
+  function fitBoard() {
+    var wrapW = board.parentElement.clientWidth;
+    G.cell = wrapW / (G.level.w + 0.7);
+    G.W = wrapW;
+    G.H = Math.ceil((G.level.h + 0.7) * G.cell);
+    board.width = Math.round(G.W * DPR); board.height = Math.round(G.H * DPR);
+    board.style.height = G.H + 'px';
+  }
+  function fitFx() {
+    var area = $('playArea');
+    var w = area.clientWidth, h = area.clientHeight;
+    if (fx.width !== Math.round(w * DPR) || fx.height !== Math.round(h * DPR)) {
+      fx.width = Math.round(w * DPR); fx.height = Math.round(h * DPR);
+    }
+  }
+  function drawTile(ctx, type, cx, cy, size, free) {
+    var x = cx - size / 2, y = cy - size / 2;
+    ctx.fillStyle = 'rgba(120,90,60,0.20)';
+    D.rr(ctx, x + size * 0.03, y + size * 0.06, size, size, size * 0.18); ctx.fill();
+    ctx.fillStyle = free ? '#fffdf6' : '#f0e7d6';
+    D.rr(ctx, x, y, size, size, size * 0.18); ctx.fill();
+    ctx.strokeStyle = free ? '#e6cd9f' : '#dccfb4'; ctx.lineWidth = Math.max(1.2, size * 0.03);
+    D.rr(ctx, x, y, size, size, size * 0.18); ctx.stroke();
+    ctx.save(); ctx.translate(cx, cy);
+    D.drawIcon(ctx, type, size * 0.68);
+    ctx.restore();
+    if (!free) {
+      ctx.fillStyle = 'rgba(133,110,84,0.16)';
+      D.rr(ctx, x, y, size, size, size * 0.18); ctx.fill();
+    }
+  }
+  function drawBoard(now) {
+    var ctx = bctx;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, G.W, G.H);
+    // 桌面（房间地毯垫）
+    var bg = ctx.createLinearGradient(0, 0, 0, G.H);
+    bg.addColorStop(0, '#f6ead2'); bg.addColorStop(1, '#efdfc0');
+    ctx.fillStyle = bg; D.rr(ctx, 1, 1, G.W - 2, G.H - 2, 16); ctx.fill();
+    ctx.fillStyle = 'rgba(176,141,104,0.10)';
+    for (var gx = 0.5; gx < G.level.w; gx += 0.5) {
+      for (var gy = 0.5; gy < G.level.h; gy += 0.5) {
+        ctx.beginPath(); ctx.arc((gx + 0.35) * G.cell, (gy + 0.35) * G.cell, 1.6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    var sorted = G.state.items.slice().sort(function (a, b) { return a.z - b.z; });
+    sorted.forEach(function (it) {
+      if (it.taken) return;
+      if (G.flying && G.flying.item.id === it.id) return;
+      var p = itemXY(it);
+      var dx = 0;
+      var sh = G.shakes[it.id];
+      if (sh != null) {
+        var dt = now - sh;
+        if (dt < 280) dx = Math.sin(dt / 280 * Math.PI * 4) * 3.2 * (1 - dt / 280);
+        else delete G.shakes[it.id];
+      }
+      var free = L.isFree(G.state, it);
+      drawTile(ctx, it.type, p.x + G.cell / 2 + dx, p.y + G.cell / 2, G.cell * 0.94, free);
+    });
+  }
+
+  /* 粒子（小星星 / 小鱼干） */
+  var particles = [];
+  function spawnParticles(x, y, n) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2, sp = 40 + Math.random() * 90;
+      particles.push({
+        x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60,
+        t: 0, life: 0.65 + Math.random() * 0.3,
+        kind: Math.random() < 0.5 ? 'star' : 'fish',
+        size: 5 + Math.random() * 5,
+        color: ['#e8b04b', '#f2a18c', '#d9a441', '#9fc8b5'][i % 4],
+        rot: Math.random() * Math.PI
+      });
+    }
+  }
+  function drawFx(now, dtms) {
+    fitFx();
+    var ctx = fctx;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, fx.width / DPR, fx.height / DPR);
+    // 飞入动画
+    if (G.flying) {
+      var f = G.flying;
+      var p = Math.min(1, (now - f.t0) / f.dur);
+      var e = 1 - (1 - p) * (1 - p);
+      var x = f.fx0 + (f.tx - f.fx0) * e;
+      var y = f.fy0 + (f.ty - f.fy0) * e - Math.sin(p * Math.PI) * 20;
+      var size = G.cell * 0.94 * (1 - 0.34 * e);
+      drawTile(ctx, f.item.type, x, y, size, true);
+      if (p >= 1) { G.flying = null; landFly(f.item); }
+    }
+    // 粒子
+    var dt = dtms / 1000;
+    particles = particles.filter(function (pt) {
+      pt.t += dt;
+      if (pt.t >= pt.life) return false;
+      pt.vy += 260 * dt;
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+      var alpha = 1 - pt.t / pt.life;
+      ctx.save(); ctx.globalAlpha = alpha; ctx.translate(pt.x, pt.y); ctx.rotate(pt.rot + pt.t * 3);
+      if (pt.kind === 'star') D.drawStar(ctx, 0, 0, pt.size, pt.color);
+      else D.drawFishShape(ctx, 0, 0, pt.size * 0.7, pt.color);
+      ctx.restore();
+      return true;
+    });
+  }
+
+  function buildTray() {
+    var tray = $('tray'); tray.innerHTML = '';
+    for (var i = 0; i < L.TRAY_SIZE; i++) {
+      var d = document.createElement('div');
+      d.className = 'slot';
+      tray.appendChild(d);
+    }
+  }
+  function renderTray(types, popIdxs) {
+    var slots = $('tray').children;
+    for (var i = 0; i < slots.length; i++) {
+      var slot = slots[i];
+      slot.innerHTML = '';
+      slot.classList.toggle('filled', i < types.length);
+      slot.classList.remove('pop');
+      if (i < types.length) {
+        var cv = document.createElement('canvas');
+        cv.width = 88; cv.height = 88;
+        var c2 = cv.getContext('2d');
+        c2.setTransform(2, 0, 0, 2, 0, 0);
+        c2.translate(22, 22);
+        D.drawIcon(c2, types[i], 30);
+        slot.appendChild(cv);
+      }
+    }
+    if (popIdxs) {
+      popIdxs.forEach(function (ix) {
+        if (slots[ix]) { void slots[ix].offsetWidth; slots[ix].classList.add('pop'); }
+      });
+    }
+  }
+  function slotCenter(idx) {
+    var area = $('playArea').getBoundingClientRect();
+    var slot = $('tray').children[idx];
+    if (!slot) return { x: area.width / 2, y: area.height - 30 };
+    var r = slot.getBoundingClientRect();
+    return { x: r.left - area.left + r.width / 2, y: r.top - area.top + r.height / 2 };
+  }
+  function updatePlayInfo() {
+    $('playLeft').textContent = '剩余 ' + L.remainingCount(G.state) + ' 件';
+  }
+
+  function startLevel(idx) {
+    var level = L.genLevel(idx);
+    G = {
+      idx: idx, level: level, state: L.createState(level),
+      cell: 40, W: 0, H: 0, flying: null, shakes: {}, finished: false
+    };
+    showScreen('play');
+    $('playTitle').textContent = '第 ' + (idx + 1) + ' 关';
+    buildTray();
+    renderTray([]);
+    updatePlayInfo();
+    fitBoard();
+    closeModal();
+  }
+
+  board.addEventListener('pointerdown', function (e) {
+    if (!G || G.flying || G.finished) return;
+    var rect = board.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top;
+    var best = null;
+    G.state.items.forEach(function (it) {
+      if (it.taken) return;
+      var p = itemXY(it);
+      if (px >= p.x && px <= p.x + G.cell && py >= p.y && py <= p.y + G.cell) {
+        if (!best || it.z > best.z) best = it;
+      }
+    });
+    if (!best) return;
+    S.ensure();
+    if (!L.isFree(G.state, best)) {
+      G.shakes[best.id] = performance.now();
+      S.thud();
+      return;
+    }
+    // 飞入储物栏
+    var area = $('playArea').getBoundingClientRect();
+    var bRect = board.getBoundingClientRect();
+    var p2 = itemXY(best);
+    var target = slotCenter(G.state.tray.length);
+    G.flying = {
+      item: best, t0: performance.now(), dur: 210,
+      fx0: bRect.left - area.left + p2.x + G.cell / 2,
+      fy0: bRect.top - area.top + p2.y + G.cell / 2,
+      tx: target.x, ty: target.y
+    };
+    S.pop();
+  });
+
+  function landFly(item) {
+    var before = G.state.tray.slice();
+    var res = L.clickItem(G.state, item.id);
+    if (!res.ok) { renderTray(G.state.tray); return; }
+    updatePlayInfo();
+    if (res.cleared) {
+      var combined = before.concat([item.type]);
+      var idxs = [];
+      combined.forEach(function (t, i) { if (t === item.type) idxs.push(i); });
+      renderTray(combined, idxs);
+      var c = slotCenter(idxs[1] != null ? idxs[1] : idxs[0]);
+      spawnParticles(c.x, c.y, 10);
+      S.ding();
+      setTimeout(function () { if (G) renderTray(G.state.tray); }, 200);
+    } else {
+      renderTray(G.state.tray);
+    }
+    if (res.status === 'won') setTimeout(showWin, 420);
+    else if (res.status === 'lost') { S.fail(); setTimeout(showLose, 420); }
+  }
+
+  /* ---------------- 结算弹窗 ---------------- */
+  function openModal(html) {
+    $('modalCard').innerHTML = html;
+    $('modal').classList.remove('hidden');
+  }
+  function closeModal() { $('modal').classList.add('hidden'); }
+  function showWin() {
+    if (!G || G.finished) return;
+    G.finished = true;
+    var first = !save.cleared[G.idx];
+    var reward = first ? L.rewardFor(G.idx) : L.REPLAY_REWARD;
+    save.fish += reward;
+    save.cleared[G.idx] = true;
+    persist(); updateFish();
+    S.win();
+    var area = $('playArea').getBoundingClientRect();
+    spawnParticles(area.width / 2, 80, 16);
+    var nextBtn = G.idx + 1 < L.LEVELS.length ? '<button class="btn" id="mNext">下一关</button>' : '';
+    openModal(
+      '<div class="win-stars"><span class="st">★</span><span class="st">★</span><span class="st">★</span></div>' +
+      '<h3>收拾干净啦！</h3>' +
+      '<p>房间变得整整齐齐。<br>奖励 <b>' + reward + ' 鱼干</b>' + (first ? '' : '（重玩奖励）') + '，小家的猫咪们在等你回去。</p>' +
+      '<div class="row">' + nextBtn +
+      '<button class="btn mint" id="mHome">回小家</button>' +
+      '<button class="btn ghost" id="mAgain">再玩一次</button></div>'
+    );
+    if (nextBtn) $('mNext').addEventListener('click', function () { startLevel(G.idx + 1); });
+    $('mHome').addEventListener('click', function () { closeModal(); showScreen('home'); });
+    $('mAgain').addEventListener('click', function () { startLevel(G.idx); });
+  }
+  function showLose() {
+    if (!G || G.finished) return;
+    G.finished = true;
+    openModal(
+      '<h3>储物栏满啦</h3>' +
+      '<p>没关系，慢慢来。<br>先挑能凑成 3 件同款的物品收，房间总会收拾干净的。</p>' +
+      '<div class="row"><button class="btn" id="mRetry">重新开始</button>' +
+      '<button class="btn ghost" id="mLevels">回关卡</button></div>'
+    );
+    $('mRetry').addEventListener('click', function () { startLevel(G.idx); });
+    $('mLevels').addEventListener('click', function () { closeModal(); showScreen('levels'); });
+  }
+
+  /* ---------------- 绑定与主循环 ---------------- */
+  $('tabHome').addEventListener('click', function () { S.click(); showScreen('home'); });
+  $('tabLevels').addEventListener('click', function () { S.click(); showScreen('levels'); });
+  $('btnBack').addEventListener('click', function () { showScreen('levels'); });
+  $('btnRestart').addEventListener('click', function () { if (G) startLevel(G.idx); });
+  document.addEventListener('pointerdown', function () { S.ensure(); }, { once: true });
+
+  // 顶栏小鱼干图标 + 品牌猫
+  (function () {
+    var c = $('fishIco').getContext('2d');
+    D.drawFishShape(c, 15, 11, 9, '#d9a441');
+    var b = $('brandBadge').getContext('2d');
+    b.setTransform(2, 0, 0, 2, 0, 0);
+    b.translate(22, 22);
+    D.drawCat(b, L.CATS[0], 42, { eyeOpen: 1, breath: 0 });
+  })();
+
+  var lastT = performance.now();
+  function loop(now) {
+    var dt = Math.min(50, now - lastT); lastT = now;
+    if (screen === 'home') drawHome(now);
+    else if (screen === 'play' && G) { drawBoard(now); drawFx(now, dt); }
+    requestAnimationFrame(loop);
+  }
+  updateFish();
+  renderShop();
+  renderHomeHint();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
