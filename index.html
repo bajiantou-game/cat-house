@@ -35,6 +35,7 @@ body {
   color: var(--ink);
   min-height: 100vh;
   overflow-x: hidden;
+  overscroll-behavior: none; /* v5.2：防下拉刷新/回弹抢走拖拽手势 */
 }
 #app { max-width: 480px; margin: 0 auto; padding: 14px 12px 34px; position: relative; z-index: 1; }
 
@@ -255,7 +256,7 @@ header { display: flex; align-items: center; justify-content: space-between; pad
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
   box-shadow: 0 4px 10px rgba(90, 130, 90, 0.28);
 }
-#playArea { position: relative; }
+#playArea { position: relative; touch-action: none; }
 #mascot { width: 100%; display: block; }
 #board { width: 100%; display: block; touch-action: none; }
 #fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -264,12 +265,13 @@ header { display: flex; align-items: center; justify-content: space-between; pad
   border-radius: 20px; padding: 11px;
   box-shadow: 0 5px 12px rgba(150, 110, 60, 0.12);
   position: relative;
+  touch-action: none; /* v5.2：拖拽全程手势隔离，不止 slot 本身 */
 }
 #trayWrap::before {
   content: ""; position: absolute; inset: 5px; border: 2px dashed rgba(156, 107, 63, 0.45);
   border-radius: 14px; pointer-events: none;
 }
-#tray { display: flex; gap: 8px; position: relative; z-index: 1; }
+#tray { display: flex; gap: 8px; position: relative; z-index: 1; touch-action: none; }
 .slot {
   flex: 1; height: 92px; border-radius: 16px;
   background: rgba(243, 224, 188, 0.35);
@@ -2747,30 +2749,55 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.Cat
   }
 
   /* ---------------- 拖拽 ---------------- */
-  function pointerToArea(e) {
+  /* 拖拽开始时拍下 playArea/board 的位置快照，整场拖拽都用它换算坐标：
+   * ① 每个 coalesced 事件反复 getBoundingClientRect 会在低端机上造成布局
+   *    抖动与跟手延迟；② 拖动中地址栏收起/页面微滚动会让实时 rect 漂移，
+   *    拖影与手指错位（真机截图里拖影半截探出棋盘框即此症）。
+   * R = {ax, ay, bx, by}：area 左上（视口坐标）＋ board 相对 area 的偏移。 */
+  function snapshotRects() {
+    var ar = $('playArea').getBoundingClientRect();
+    var br = board.getBoundingClientRect();
+    return { ax: ar.left, ay: ar.top, bx: br.left - ar.left, by: br.top - ar.top };
+  }
+  function pointerToArea(e, R) {
+    if (R) return { x: e.clientX - R.ax, y: e.clientY - R.ay };
     var r = $('playArea').getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
   /* 由 fx 层绘制位置反推棋盘格：绘制左上 = px-pw/2, py-ph/2-cell*1.05 */
-  function targetFor(piece, px, py) {
+  function targetFor(piece, px, py, R) {
     var geo = boardGeom(), cell = geo.cell, pad = geo.pad;
-    var br = board.getBoundingClientRect(), ar = $('playArea').getBoundingClientRect();
-    var left = px - piece.w * cell / 2 - (br.left - ar.left);
-    var top = py - piece.h * cell / 2 - cell * 1.05 - (br.top - ar.top);
+    var off = R ? { x: R.bx, y: R.by } : (function () {
+      var br = board.getBoundingClientRect(), ar = $('playArea').getBoundingClientRect();
+      return { x: br.left - ar.left, y: br.top - ar.top };
+    })();
+    var left = px - piece.w * cell / 2 - off.x;
+    var top = py - piece.h * cell / 2 - cell * 1.05 - off.y;
     var bx = Math.round((left - pad) / cell), by = Math.round((top - pad) / cell);
     return { bx: bx, by: by, valid: L.canPlace(G.st.board, piece, bx, by) };
   }
   function dragTarget() {
-    var t = targetFor(G.drag.piece, G.drag.px, G.drag.py);
+    var t = targetFor(G.drag.piece, G.drag.px, G.drag.py, G.drag.rects);
     G.drag.bx = t.bx; G.drag.by = t.by; G.drag.valid = t.valid;
   }
-  /* 拖拽稳定性（v3.1 再修「快速拖拽弹回」）：
-   * ① pointerdown 即 setPointerCapture，后续 move/up 锁定派发不丢；
-   * ② pointermove 用 getCoalescedEvents 逐个补帧，并记录带时间戳的轨迹样本；
-   * ③ pointerup 先以抬手坐标算落点；无效时按轨迹速度外推（补偿快速甩动时
-   *    事件延迟造成的落点滞后）再算；仍无效时在目标 ±1 格内找最近可放格
-   *    （落点容差放宽半格以上），都没有才弹回；
-   * ④ pointercancel 走取消分支恢复托盘。 */
+  /* 拖拽稳定性：
+   * v3.1：① pointerdown 即 setPointerCapture，后续 move/up 锁定派发不丢；
+   *   ② pointermove 用 getCoalescedEvents 逐个补帧，并记录带时间戳的轨迹样本；
+   *   ③ pointerup 先以抬手坐标算落点；无效时按轨迹速度外推（补偿快速甩动时
+   *     事件延迟造成的落点滞后）再算；仍无效时在目标 ±1 格内找最近可放格
+   *     （落点容差放宽半格以上），都没有才弹回；
+   *   ④ pointercancel 走取消分支恢复托盘。
+   * v5.2（真机触屏根治，触屏口径复现＋探针实测后修）：
+   *   ⑤ 捕获改挂在常驻的 #tray 容器上，按下时不再 renderTray 重建 DOM——
+   *     v3.1 把捕获挂在 slot 上、随即 renderTray 用 innerHTML 销毁了 slot，
+   *     捕获当场释放（探针实测：按下后 slot 已不在文档中）。桌面 Chrome 靠
+   *     命中重派发勉强续命，但 iOS Safari / X5 / UC 等内核在捕获目标被移除
+   *     后会直接断掉该指针的 move/up（也不发 cancel），G.drag 永远清不掉，
+   *     拖影冻死、后续按下全被 G.drag 守卫拒绝——即真机「又卡住」。按下时
+   *     改为只隐藏该 slot 的 canvas，不重建托盘。
+   *   ⑥ lostpointercapture / window blur / 页面隐藏三路兜底取消：指针流被
+   *     系统手势等强制中断时，只要 drag 还挂着就回收托盘，状态机永不楔死。
+   *   ⑦ 坐标换算用按下瞬间的位置快照（见 snapshotRects），拖动中零 rect 读取。 */
   $('tray').addEventListener('pointerdown', function (e) {
     if (!G || G.st.status !== 'playing' || G.drag || G.settling) return;
     var slot = e.target;
@@ -2779,19 +2806,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.Cat
     var idx = +slot.dataset.idx;
     var piece = G.st.tray[idx];
     if (!piece) return;
-    try { slot.setPointerCapture(e.pointerId); } catch (err) {}
-    var p = pointerToArea(e);
+    try { $('tray').setPointerCapture(e.pointerId); } catch (err) {}
+    var rects = snapshotRects();
+    var p = pointerToArea(e, rects);
     G.drag = {
       trayIdx: idx, piece: piece, px: p.x, py: p.y,
       bx: null, by: null, valid: false, moved: false, pointerId: e.pointerId,
+      rects: rects,
       samples: [{ x: p.x, y: p.y, t: performance.now() }]
     };
     S.ensure(); S.pop();
-    renderTray();
+    var cv = slot.querySelector('canvas');
+    if (cv) cv.style.visibility = 'hidden';
     e.preventDefault();
   });
   function dragMoveTo(e) {
-    var p = pointerToArea(e);
+    var p = pointerToArea(e, G.drag.rects);
     if (Math.abs(p.x - G.drag.px) + Math.abs(p.y - G.drag.py) > 4) G.drag.moved = true;
     G.drag.px = p.x; G.drag.py = p.y;
     G.drag.samples.push({ x: p.x, y: p.y, t: performance.now() });
@@ -2809,13 +2839,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.Cat
   });
   /* 抬手落点决策：实际坐标 → 速度外推 → ±1 格邻域吸附，返回 {bx,by} 或 null */
   function resolveDrop(drag, e) {
-    var p = pointerToArea(e);
+    var p = pointerToArea(e, drag.rects);
     var seen = {}, cands = [];
     function push(t) {
       var k = t.bx + ',' + t.by;
       if (!seen[k]) { seen[k] = 1; cands.push(t); }
     }
-    var raw = targetFor(drag.piece, p.x, p.y);
+    var raw = targetFor(drag.piece, p.x, p.y, drag.rects);
     push(raw);
     var s = drag.samples;
     if (s.length >= 2) {
@@ -2835,7 +2865,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.Cat
           var dxl = ex - last.x, dyl = ey - last.y;
           var dl = Math.sqrt(dxl * dxl + dyl * dyl);
           if (dl > cap) { ex = last.x + dxl / dl * cap; ey = last.y + dyl / dl * cap; }
-          push(targetFor(drag.piece, ex, ey));
+          push(targetFor(drag.piece, ex, ey, drag.rects));
         }
       }
     }
@@ -2870,10 +2900,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.Cat
       renderTray();
     }
   });
-  window.addEventListener('pointercancel', function (e) {
-    if (!dragIsMine(e)) return;
+  function cancelDrag() {
+    if (!G || !G.drag) return;
     G.drag = null;
     renderTray();
+  }
+  window.addEventListener('pointercancel', function (e) {
+    if (!dragIsMine(e)) return;
+    cancelDrag();
+  });
+  /* 兜底回收（v5.2 ⑥）：窗口失焦 / 页面被切到后台时，若拖拽还挂着就取消回收；
+   * lostpointercapture 在 Safari 等内核里会在捕获被夺走时即时触发，同样走回收
+   * （Chrome 对活跃指针要等 pointerup 后才派发此事件，届时 drag 已为 null、
+   * 自动空转）。另外即便捕获在某些内核里中途丢失，window 级 move/up 监听靠
+   * 事件冒泡仍能把拖拽走完（触屏验收场景 5 实测），不会楔死。 */
+  window.addEventListener('lostpointercapture', function (e) {
+    if (G && G.drag && e.pointerId === G.drag.pointerId) cancelDrag();
+  });
+  window.addEventListener('blur', cancelDrag);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) cancelDrag();
   });
 
   function boardCellCenterInArea(idx) {
@@ -3338,20 +3384,30 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.Cat
   drawHeaderArt();
 
   var lastT = performance.now();
+  var loopErrCount = 0, lastLoopErr = '';
   function loop(now) {
-    var dt = Math.min(50, now - lastT); lastT = now;
-    if (screen === 'home') drawHome(now);
-    else if (screen === 'serve' && SV) drawServe(now);
-    else if (screen === 'play' && G) {
-      if (G.scoreAnim) {
-        var sa = G.scoreAnim, sp2 = (now - sa.t0) / 1000;
-        if (sp2 > 0.9) { G.displayScore = sa.to; G.scoreAnim = null; }
-        else G.displayScore = sa.from + (sa.to - sa.from) * A.springStep(sp2, 0.45, 10);
-        updateHUD();
-      }
-      drawMascot(now); drawBoard(now); drawFx(now, dt);
-    }
+    /* v5.2：先续帧再绘制，整帧套 try/catch——旧写法把 requestAnimationFrame
+     * 放在最后一行，绘制中任何一次抛错都会让主循环永久停摆：事件处理还活着
+     * （落子照常记账、托盘照常恢复），但画面永不重绘——拖影冻在 fx 层、
+     * 放上去的块不显示，正是真机「放上去都是空白」的成因。 */
     requestAnimationFrame(loop);
+    try {
+      var dt = Math.min(50, now - lastT); lastT = now;
+      if (screen === 'home') drawHome(now);
+      else if (screen === 'serve' && SV) drawServe(now);
+      else if (screen === 'play' && G) {
+        if (G.scoreAnim) {
+          var sa = G.scoreAnim, sp2 = (now - sa.t0) / 1000;
+          if (sp2 > 0.9) { G.displayScore = sa.to; G.scoreAnim = null; }
+          else G.displayScore = sa.from + (sa.to - sa.from) * A.springStep(sp2, 0.45, 10);
+          updateHUD();
+        }
+        drawMascot(now); drawBoard(now); drawFx(now, dt);
+      }
+    } catch (err) {
+      loopErrCount++;
+      lastLoopErr = String((err && err.message) || err);
+    }
   }
   updateFish();
   renderShop();
@@ -3378,6 +3434,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.Cat
       return pls.length ? pls[0] : null;
     },
     boardGeom: function () { return boardGeom(); },
+    loopErrors: function () { return { count: loopErrCount, last: lastLoopErr }; },
     serve: function () { return SV; },
     startServe: function (round) { showScreen('serve'); startServe(round || 1); },
     servePickIdx: function (i) { pickServeDish(i); },
