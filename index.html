@@ -342,7 +342,6 @@ header { display: flex; align-items: center; justify-content: space-between; pad
   text-shadow: 0 1px 0 rgba(160, 50, 80, 0.35);
 }
 .prof-date { font-size: 11px !important; color: #CBB28A !important; margin-bottom: 14px !important; }
-#satText { background: #FFAB4A; border-color: #E8862E; text-shadow: 0 1px 0 rgba(160, 90, 20, 0.35); }
 .reward-line { color: #E2607E !important; font-weight: 800; }
 
 /* ---------- 上菜模式 ---------- */
@@ -353,16 +352,16 @@ header { display: flex; align-items: center; justify-content: space-between; pad
   outline: 2px dashed rgba(156, 107, 63, 0.45); outline-offset: 5px;
   box-shadow: 0 8px 20px rgba(160, 110, 60, 0.18);
 }
-.serve-sat-row { margin: 14px 2px 4px; }
-.sat-fill { background: #FFAB4A; }
-.serve-digest-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  margin: 6px 2px 2px; font-size: 12px; color: #B28C5A; font-weight: 700;
+/* v5.3 极简上菜：一行大字说明 + 6 个大菜按钮（3×2），手指好点 */
+#serveHint {
+  font-family: var(--font-d); text-align: center; letter-spacing: 1px;
+  color: var(--ink-deep); margin: 13px 4px 10px; transition: font-size 0.2s;
 }
-#btnDigest:disabled { opacity: 0.45; cursor: default; transform: none; }
-#serveStock { display: flex; gap: 10px; }
+#serveHint.big { font-size: 21px; }
+#serveHint.small { font-size: 13.5px; color: #B28C5A; margin: 9px 4px 8px; }
+#serveStock { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .dish-btn {
-  flex: 1; border: 3px solid var(--line); cursor: pointer; border-radius: 20px;
+  border: 3px solid var(--line); cursor: pointer; border-radius: 20px;
   background: #FFFDF6; box-shadow: 0 4px 10px rgba(150, 110, 60, 0.12); padding: 10px 4px 8px;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   color: var(--ink); transition: transform 0.08s;
@@ -373,15 +372,19 @@ header { display: flex; align-items: center; justify-content: space-between; pad
   border-radius: 14px; pointer-events: none;
 }
 .dish-btn:active { transform: translateY(2px); }
-.dish-btn canvas { width: 76px; height: 76px; pointer-events: none; position: relative; z-index: 1; }
-.dish-btn .dn { font-family: var(--font-d); font-size: 14.5px; letter-spacing: 1px; position: relative; z-index: 1; }
-.dish-btn.empty { opacity: 0.4; cursor: default; box-shadow: none; }
-.dish-btn:disabled { cursor: default; }
-#serveCards { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-/* 上菜页头部：标题+重开一行，信息独占一行 */
+.dish-btn canvas { width: 88px; height: 88px; pointer-events: none; position: relative; z-index: 1; }
+.dish-btn .dn { font-family: var(--font-d); font-size: 16px; letter-spacing: 1px; position: relative; z-index: 1; }
+.dish-btn.shake { animation: dishShake 0.45s ease; }
+@keyframes dishShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-4px); }
+  90% { transform: translateX(2px); }
+}
+/* 上菜页头部：标题一行，信息独占一行 */
 #screen-serve .play-top { flex-wrap: wrap; }
 #screen-serve #serveTitle { flex: 1 1 auto; min-width: 0; font-size: 17.5px; letter-spacing: 0.5px; }
-#screen-serve #btnServeRestart { flex: none; }
 #serveInfo {
   order: 3; width: 100%;
   font-size: 12.5px; color: #A97E52; font-weight: 700;
@@ -497,24 +500,12 @@ header { display: flex; align-items: center; justify-content: space-between; pad
     <div class="play-top">
       <div id="serveTitle">上菜小馆</div>
       <div id="serveInfo"></div>
-      <button id="btnServeRestart" class="btn ghost small">重开本局</button>
     </div>
     <div id="serveWrap">
       <canvas id="serveCanvas"></canvas>
     </div>
-    <div class="aff-row serve-sat-row">
-      <span>饱腹</span>
-      <div class="aff-bar"><div class="aff-fill sat-fill" id="satFill"></div></div>
-      <span class="aff-num" id="satText">0/10</span>
-    </div>
-    <div class="serve-digest-row">
-      <span id="digestText"></span>
-      <button id="btnDigest" class="btn mint small">带猫散步 · 消化 −1</button>
-    </div>
-    <h2 class="sec-title">备菜区 · 点菜放进托盘</h2>
+    <div id="serveHint" class="big">它想吃这个，点下面那道菜</div>
     <div id="serveStock"></div>
-    <div id="serveCards"></div>
-    <div class="rules-card" id="serveRules"></div>
   </section>
 
   <section id="screen-play" class="screen">
@@ -1005,11 +996,11 @@ header { display: flex; align-items: center; justify-content: space-between; pad
     return (parts[1] || parts[0] || '猫咪').trim();
   }
 
-  /* ---------- v5 上菜模式（学《上菜猫》：3 同上菜 / 3 不同被吃 / 饱腹节流 / 卡牌构筑） ----------
-   * 规则：猫顾客面前 3 格托盘，从备菜区（3 格）点选菜品放进托盘；
-   * 托盘满 3 格立即结算——3 个相同＝上菜成功（鱼干 + 该猫亲密度），3 个不同＝被猫吃掉、饱腹 +1；
-   * 饱腹满上限本局结束；每操作 digestEvery 次自动消化 1 点；另有消化按钮（冷却 20 秒）。
-   * 目标：饱腹满之前端走全部盘子。过关三选一抽卡，卡在本模式生效（幸运铃/小费罐注明联动处）。 */
+  /* ---------- v5.3 上菜模式（极简重做：一句话规则——顾客猫说想吃什么，你就点那道菜） ----------
+   * v5 的 3 格托盘凑同 / 饱腹 / 消化 / 抽卡全删（用户实测「根本没玩明白」）。
+   * 新规则：顾客猫头顶气泡画着它想吃的菜（前 5 单 1 道，之后偶尔 2 道），
+   * 下方菜单摆 6 道（含答案），点对→吃掉得分，点错→摇头、不扣任何东西、可再点。
+   * 无输赢、无局数：顾客一只接一只来。卡牌系统保留仅作存档兼容，上菜内不再使用。 */
   var DISHES = [
     { id: 'bun',       name: '蒸包子' },
     { id: 'driedfish', name: '小鱼干' },
@@ -1025,228 +1016,22 @@ header { display: flex; align-items: center; justify-content: space-between; pad
   var DISH_BY_ID = {};
   DISHES.forEach(function (d) { DISH_BY_ID[d.id] = d; });
 
-  var SERVE_BASE = {
-    cap: 10,            // 基础饱腹上限
-    digestEvery: 12,    // 基础：每 12 次操作自动消化 1 点（规则明示）
-    digestCdMs: 20000,  // 消化按钮冷却
-    fishPerPlate: 6,    // 每盘基础鱼干
-    winBonus: 10,       // 通关额外鱼干
-    affectionServe: 2   // 上菜成功给顾客猫的亲密度
-  };
+  /* v5 卡牌：仅保留数据与存档兼容（已发出的卡不回收），上菜玩法不再读取。
+   * 幸运铃的投喂翻倍仍在小家投喂路径生效（main.feedCat 用 serveAffectionMult）。 */
   var CARD_MAX_STAR = 5, CARD_HOLD_MAX = 5;
   var CARDS = [
     { id: 'bigbelly',  name: '大胃王',     desc: function (s) { return '饱腹上限 +' + (5 + (s - 1) * 2) + '（本模式）'; } },
-    { id: 'sport',     name: '运动助消化', desc: function (s) { return '每 ' + Math.max(5, SERVE_BASE.digestEvery - s * 2) + ' 次操作自动消化 1 点（本模式）'; } },
-    { id: 'angel',     name: '天使的恩赐', desc: function (s) { return '每 ' + Math.max(6, 11 - s) + ' 次操作自动端上一份托盘里已有的菜（本模式）'; } },
+    { id: 'sport',     name: '运动助消化', desc: function (s) { return '消化更快（本模式）'; } },
+    { id: 'angel',     name: '天使的恩赐', desc: function (s) { return '偶尔自动上菜（本模式）'; } },
     { id: 'tipjar',    name: '小费罐',     desc: function (s) { return '上菜鱼干收益 +' + (15 * s) + '%（本模式）'; } },
     { id: 'luckybell', name: '幸运铃',     desc: function (s) { return '投喂零食与上菜成功的亲密度翻倍（小家＋本模式）'; } },
-    { id: 'snack',     name: '零食拼盘',   desc: function (s) { return '开局先垫 ' + (2 * s) + ' 份零食，饱腹从 -' + (2 * s) + ' 起算（本模式）'; } }
+    { id: 'snack',     name: '零食拼盘',   desc: function (s) { return '开局先垫 ' + (2 * s) + ' 份零食（本模式）'; } }
   ];
   var CARD_BY_ID = {};
   CARDS.forEach(function (c) { CARD_BY_ID[c.id] = c; });
-
   function cardStar(cards, id) { return (cards && cards[id]) || 0; }
-  function serveCap(cards) {
-    var s = cardStar(cards, 'bigbelly');
-    return SERVE_BASE.cap + (s ? 5 + (s - 1) * 2 : 0);
-  }
-  function serveDigestEvery(cards) {
-    var s = cardStar(cards, 'sport');
-    return s ? Math.max(5, SERVE_BASE.digestEvery - s * 2) : SERVE_BASE.digestEvery;
-  }
-  function serveAngelEvery(cards) {
-    var s = cardStar(cards, 'angel');
-    return s ? Math.max(6, 11 - s) : 0;
-  }
-  function serveFishMult(cards) { return 1 + 0.15 * cardStar(cards, 'tipjar'); }
   function serveAffectionMult(cards) { return cardStar(cards, 'luckybell') ? 2 : 1; }
-  function serveAffectionGain(cards) { return SERVE_BASE.affectionServe * serveAffectionMult(cards); }
-  function serveStartSatiety(cards) { return -2 * cardStar(cards, 'snack'); }
-
-  function serveRoundConfig(round) {
-    return {
-      plates: 2 + round,                                  // 盘子数：第 1 局 3 盘，逐局 +1
-      kinds: Math.min(3 + round, DISHES.length)           // 菜品种类：第 1 局 4 种，逐局 +1（封顶 10）
-    };
-  }
-  function buildServeQueue(rng, cfg, kindIds, noiseMul) {
-    /* 发牌构造：每盘的 3 份同菜连成一「串」，噪声单份各自成串，串与串之间洗牌。
-     * 不能把全部菜品逐张洗牌——备菜区只有 3 格且拿菜即入托盘，完全散牌时
-     * 凑齐同种 3 份在数学上几乎不可能（实测散牌下完美玩家第 3 局起胜率 0）。 */
-    var runs = [], p, n, i, j, t;
-    for (p = 0; p < cfg.plates; p++) {
-      var d = kindIds[p % kindIds.length];
-      runs.push([d, d, d]);
-    }
-    var noise = Math.round(cfg.plates * 3 * 0.3 * (noiseMul == null ? 1 : noiseMul));
-    for (n = 0; n < noise; n++) runs.push([kindIds[Math.floor(rng() * kindIds.length)]]);
-    for (i = runs.length - 1; i > 0; i--) {
-      j = Math.floor(rng() * (i + 1)); t = runs[i]; runs[i] = runs[j]; runs[j] = t;
-    }
-    var q = [];
-    runs.forEach(function (r) { q = q.concat(r); });
-    return q;
-  }
-  /* 可解性保证：不用全状态 DFS（状态空间爆炸），改用「获胜路径实证」——
-   * 用与实战完全相同的 servePick 驱动一份克隆状态，按完美玩家策略打完；
-   * 打赢即证明存在获胜路径（构造上每盘 3 份同菜整组入队 + 路径实证，双保险）。
-   * 完美玩家策略：托盘有菜时优先补同种；补不到时挑剩余存量最少的「废菜」垫刀
-   * （混盘必被吃掉，把损失压到最小）；托盘空时挑总存量最大的菜开局。 */
-  function cloneServeState(st) {
-    return {
-      round: st.round, cards: st.cards, rng: st.rng,
-      queue: st.queue.slice(), stock: st.stock.slice(), tray: st.tray.slice(),
-      satiety: st.satiety, cap: st.cap, served: st.served, platesTotal: st.platesTotal,
-      kinds: st.kinds, ops: st.ops, digestProg: st.digestProg, angelProg: st.angelProg,
-      fish: st.fish, digestReadyAt: 0, status: 'playing', endReason: '', customer: st.customer,
-      solvable: st.solvable
-    };
-  }
-  function serveRemainingCounts(st) {
-    var cnt = {};
-    st.stock.forEach(function (d) { if (d) cnt[d] = (cnt[d] || 0) + 1; });
-    st.queue.forEach(function (d) { cnt[d] = (cnt[d] || 0) + 1; });
-    return cnt;
-  }
-  function servePolicyPick(st) {
-    var cnt = serveRemainingCounts(st);
-    var i, pick = -1;
-    if (st.tray.length) {
-      var want = st.tray[0];
-      for (i = 0; i < st.stock.length; i++) if (st.stock[i] === want) return i;
-      var minC = Infinity; // 垫刀：剩余最少的菜
-      for (i = 0; i < st.stock.length; i++) {
-        if (st.stock[i] && cnt[st.stock[i]] < minC) { minC = cnt[st.stock[i]]; pick = i; }
-      }
-      return pick;
-    }
-    var maxScore = -1; // 开局：备菜区现货多的优先（马上能凑份），总存量次之
-    for (i = 0; i < st.stock.length; i++) {
-      if (!st.stock[i]) continue;
-      var inStock = st.stock.filter(function (d) { return d === st.stock[i]; }).length;
-      var score = inStock * 10 + cnt[st.stock[i]];
-      if (score > maxScore) { maxScore = score; pick = i; }
-    }
-    return pick;
-  }
-  function serveFindWinPath(st) {
-    var s = cloneServeState(st);
-    var guard = 0;
-    while (s.status === 'playing' && guard++ < 800) {
-      var idx = servePolicyPick(s);
-      if (idx < 0) break;
-      if (!servePick(s, idx).ok) break;
-    }
-    return s.status === 'won';
-  }
-
-  function createServeGame(opts) {
-    opts = opts || {};
-    var round = Math.max(1, opts.round || 1);
-    var cards = opts.cards || {};
-    var rng = mulberry32(opts.seed == null ? 20261206 : opts.seed);
-    var cfg = serveRoundConfig(round);
-    var kindIds = DISHES.slice(0, cfg.kinds).map(function (d) { return d.id; });
-    var catPool = (opts.catIds || []).filter(function (id) {
-      return CATS.some(function (c) { return c.id === id; });
-    });
-    if (!catPool.length) catPool = CATS.map(function (c) { return c.id; });
-    var st = {
-      round: round, cards: cards, rng: rng,
-      queue: [], stock: [], tray: [],
-      satiety: serveStartSatiety(cards), cap: serveCap(cards),
-      served: 0, platesTotal: cfg.plates, kinds: kindIds,
-      ops: 0, digestProg: 0, angelProg: 0, fish: 0,
-      digestReadyAt: 0, status: 'playing', endReason: '',
-      customer: catPool[Math.floor(rng() * catPool.length)],
-      solvable: false
-    };
-    // 发牌：整串三份 + 噪声洗牌后做获胜路径实证；打不赢就换洗牌重发
-    // （前 60 次全噪声，之后逐步降噪声比例，保证高局数也能发到可解牌）
-    for (var attempt = 0; attempt < 120; attempt++) {
-      var noiseMul = attempt < 60 ? 1 : (attempt < 90 ? 0.7 : 0.4);
-      st.queue = buildServeQueue(rng, cfg, kindIds, noiseMul);
-      st.stock = [st.queue.shift() || null, st.queue.shift() || null, st.queue.shift() || null];
-      if (serveFindWinPath(st)) { st.solvable = true; break; }
-      st.solvable = false;
-    }
-    return st;
-  }
-  function serveResolveTray(st, events) {
-    var t3 = st.tray.slice(0, 3);
-    st.tray = st.tray.slice(3);
-    if (t3[0] === t3[1] && t3[1] === t3[2]) {
-      st.served++;
-      var fish = Math.round(SERVE_BASE.fishPerPlate * serveFishMult(st.cards));
-      st.fish += fish;
-      events.push({ type: 'serve', dish: t3[0], fish: fish });
-      if (st.served >= st.platesTotal) {
-        var bonus = Math.round(SERVE_BASE.winBonus * serveFishMult(st.cards));
-        st.fish += bonus;
-        st.status = 'won';
-        events.push({ type: 'win', bonus: bonus });
-      }
-    } else {
-      st.satiety++;
-      events.push({ type: 'eat', dishes: t3 });
-      if (st.satiety >= st.cap) {
-        st.status = 'over'; st.endReason = 'full';
-        events.push({ type: 'full' });
-      }
-    }
-  }
-  function serveCheckEnd(st, events) {
-    if (st.status !== 'playing') return;
-    var hasDish = st.stock.some(function (d) { return !!d; }) || st.queue.length > 0;
-    if (!hasDish && st.tray.length < 3) {
-      st.status = 'over'; st.endReason = 'empty';
-      events.push({ type: 'empty' });
-    }
-  }
-  /* 点选备菜区第 idx 格放进托盘。返回 {ok, events:[...]} */
-  function servePick(st, idx) {
-    if (st.status !== 'playing') return { ok: false, reason: 'over' };
-    var dish = st.stock[idx];
-    if (!dish) return { ok: false, reason: 'empty' };
-    var events = [];
-    st.stock[idx] = st.queue.length ? st.queue.shift() : null;
-    st.tray.push(dish);
-    st.ops++;
-    st.digestProg++;
-    if (st.digestProg >= serveDigestEvery(st.cards)) {
-      st.digestProg = 0;
-      if (st.satiety > serveStartSatiety(st.cards)) {
-        st.satiety--;
-        events.push({ type: 'digest' });
-      }
-    }
-    var aEvery = serveAngelEvery(st.cards);
-    if (aEvery) {
-      st.angelProg++;
-      if (st.angelProg >= aEvery) {
-        st.angelProg = 0;
-        var ad = st.tray.length ? st.tray[0] : null;
-        if (!ad) {
-          var cnt = {}, bn = 0;
-          st.stock.forEach(function (d) { if (d) { cnt[d] = (cnt[d] || 0) + 1; if (cnt[d] > bn) { bn = cnt[d]; ad = d; } } });
-        }
-        if (ad) { st.tray.push(ad); events.push({ type: 'angel', dish: ad }); }
-      }
-    }
-    while (st.tray.length >= 3 && st.status === 'playing') serveResolveTray(st, events);
-    serveCheckEnd(st, events);
-    return { ok: true, events: events, status: st.status };
-  }
-  /* 消化按钮：冷却内/已空腹不可用（now 由调用方传 ms，保持纯逻辑可测） */
-  function servePressDigest(st, now) {
-    if (st.status !== 'playing') return { ok: false, reason: 'over' };
-    if (now < (st.digestReadyAt || 0)) return { ok: false, reason: 'cooldown', leftMs: st.digestReadyAt - now };
-    if (st.satiety <= serveStartSatiety(st.cards)) return { ok: false, reason: 'notfull' };
-    st.satiety--;
-    st.digestReadyAt = now + SERVE_BASE.digestCdMs;
-    return { ok: true };
-  }
-  /* 过关三选一：优先未持有（持有未满 5 时），其余给可升星的已持有；返回 ≤3 个不重复 id */
+  /* 过关三选一（v5.3 起上菜不再调用，仅保留给存档/旧数据兼容） */
   function serveCardChoices(cards, rng) {
     cards = cards || {};
     var owned = Object.keys(cards);
@@ -1268,25 +1053,86 @@ header { display: flex; align-items: center; justify-content: space-between; pad
     else if (Object.keys(out).length < CARD_HOLD_MAX) out[id] = 1;
     return out;
   }
-  /* 上菜模拟（自验用）：用与可解性实证同一套完美玩家策略打完，统计胜率/产出 */
-  function simulateServe(seed, games, round) {
-    var wins = 0, totalServed = 0, totalOps = 0, unsolvable = 0;
-    for (var g = 0; g < games; g++) {
-      var st = createServeGame({ seed: seed + g * 7919, round: round || 1, cards: {} });
-      if (!st.solvable) unsolvable++;
-      var guard = 0;
-      while (st.status === 'playing' && guard++ < 600) {
-        var pick = servePolicyPick(st);
-        if (pick < 0) break;
-        servePick(st, pick);
-      }
-      if (st.status === 'won') wins++;
-      totalServed += st.served; totalOps += st.ops;
+
+  /* ---------- v5.3 极简上菜核心 ---------- */
+  var SERVE_SIMPLE = {
+    menuSize: 6,          // 菜单摆 6 道（含正确答案）
+    fishBase: 4,          // 点对一道 +4 鱼干
+    comboCap: 4,          // 连击加成封顶：连对第 n 道额外 +(n-1)，最多 +4
+    affectionPerOrder: 1, // 每完成一单，顾客猫亲密度 +1
+    twoFrom: 5,           // 已完成 5 单后，订单可能变 2 道
+    twoChance: 0.35       // 2 道订单概率
+  };
+  function serveShuffle(rng, arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(rng() * (i + 1)), t = arr[i]; arr[i] = arr[j]; arr[j] = t;
     }
-    return {
-      games: games, wins: wins, unsolvable: unsolvable,
-      avgServed: totalServed / games, avgOps: totalOps / games
+    return arr;
+  }
+  /* 给当前顾客生成订单＋菜单：wants 1~2 道互不相同；菜单 = wants + 随机陪衬，洗牌 */
+  function serveNewOrder(st) {
+    var rng = st.rng;
+    st.customer = st.pool[st.custIdx % st.pool.length];
+    var two = st.served >= SERVE_SIMPLE.twoFrom && rng() < SERVE_SIMPLE.twoChance;
+    var ids = DISHES.map(function (d) { return d.id; });
+    serveShuffle(rng, ids);
+    st.wants = ids.slice(0, two ? 2 : 1);
+    st.got = st.wants.map(function () { return false; });
+    var rest = ids.slice(two ? 2 : 1);
+    st.menu = serveShuffle(rng, st.wants.concat(rest.slice(0, SERVE_SIMPLE.menuSize - st.wants.length)));
+    return st;
+  }
+  function createServeGame(opts) {
+    opts = opts || {};
+    var rng = mulberry32(opts.seed == null ? 20261206 : opts.seed);
+    var pool = (opts.catIds || []).filter(function (id) {
+      return CATS.some(function (c) { return c.id === id; });
+    });
+    if (!pool.length) pool = CATS.map(function (c) { return c.id; });
+    /* 六猫轮换：按给定顺序轮，起始位随机错开免得每局都是同一只打头 */
+    var start = Math.floor(rng() * pool.length);
+    pool = pool.slice(start).concat(pool.slice(0, start));
+    var st = {
+      rng: rng, pool: pool, custIdx: 0,
+      customer: null, wants: [], got: [], menu: [],
+      served: 0, combo: 0, fish: 0, status: 'playing'
     };
+    serveNewOrder(st);
+    return st;
+  }
+  /* 点菜单里的一道菜。返回 {ok, events}：
+   * hit     —— 点对未上的菜：连击 +1、鱼干入账；若订单全齐追加 complete（附完成订单快照）
+   *              并立即轮换到下一位顾客（展示层自己做离场/入场动画）。
+   * miss    —— 点错：连击清零，其余什么都不扣。
+   * already —— 点到已上过的菜：无操作。nomenu —— 菜单里没这道：无操作。 */
+  function servePickDish(st, dishId) {
+    if (st.menu.indexOf(dishId) < 0) return { ok: false, reason: 'nomenu' };
+    var wi = -1;
+    for (var i = 0; i < st.wants.length; i++) {
+      if (st.wants[i] === dishId && !st.got[i]) { wi = i; break; }
+    }
+    if (wi < 0) {
+      if (st.wants.indexOf(dishId) >= 0) return { ok: false, reason: 'already' };
+      st.combo = 0;
+      return { ok: true, events: [{ type: 'miss', dish: dishId }] };
+    }
+    st.got[wi] = true;
+    st.combo++;
+    var gain = SERVE_SIMPLE.fishBase + Math.min(st.combo - 1, SERVE_SIMPLE.comboCap);
+    st.fish += gain;
+    var events = [{ type: 'hit', dish: dishId, gain: gain, combo: st.combo }];
+    if (st.got.every(function (g) { return g; })) {
+      var doneCat = st.customer, doneWants = st.wants.slice();
+      st.served++;
+      st.custIdx++;
+      events.push({
+        type: 'complete', cat: doneCat, wants: doneWants,
+        affection: SERVE_SIMPLE.affectionPerOrder, served: st.served
+      });
+      serveNewOrder(st);
+      events.push({ type: 'next', cat: st.customer });
+    }
+    return { ok: true, events: events };
   }
 
   /* ---------- 发牌/存活模拟（自验用，随机放置策略） ---------- */
@@ -1347,14 +1193,11 @@ header { display: flex; align-items: center; justify-content: space-between; pad
     HOME_ANCHORS: HOME_ANCHORS, createCatAgents: createCatAgents, stepCatAgents: stepCatAgents,
     STORIES: STORIES, catShortName: catShortName,
     DISHES: DISHES, DISH_BY_ID: DISH_BY_ID, CARDS: CARDS, CARD_BY_ID: CARD_BY_ID,
-    SERVE_BASE: SERVE_BASE, CARD_MAX_STAR: CARD_MAX_STAR, CARD_HOLD_MAX: CARD_HOLD_MAX,
-    cardStar: cardStar, serveCap: serveCap, serveDigestEvery: serveDigestEvery,
-    serveAngelEvery: serveAngelEvery, serveFishMult: serveFishMult,
-    serveAffectionMult: serveAffectionMult, serveAffectionGain: serveAffectionGain,
-    serveStartSatiety: serveStartSatiety, serveRoundConfig: serveRoundConfig,
-    createServeGame: createServeGame, servePick: servePick, servePressDigest: servePressDigest,
-    serveFindWinPath: serveFindWinPath, servePolicyPick: servePolicyPick,
-    serveCardChoices: serveCardChoices, serveApplyCard: serveApplyCard, simulateServe: simulateServe
+    CARD_MAX_STAR: CARD_MAX_STAR, CARD_HOLD_MAX: CARD_HOLD_MAX,
+    cardStar: cardStar, serveAffectionMult: serveAffectionMult,
+    serveCardChoices: serveCardChoices, serveApplyCard: serveApplyCard,
+    SERVE_SIMPLE: SERVE_SIMPLE, createServeGame: createServeGame,
+    serveNewOrder: serveNewOrder, servePickDish: servePickDish
   };
   global.CatLogic = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -1931,15 +1774,19 @@ function drawHomeScene(ctx, W, H, view) {
   return out;
 }
 
-/* ---------------- v5 上菜模式：菜品图 + 顾客场景 ---------------- */
+/* ---------------- v5.3 上菜模式：菜品图 + 点单场景 ---------------- */
 function drawDish(ctx, dishId, cx, cy, s) {
   return blitFit(ctx, 'dish_' + dishId, cx, cy, s, s);
 }
-/* 场景：猫顾客坐在小桌后（下半身被桌面挡住），面前 3 格托盘。
- * view: {cat, tray:[dishId..], trayBorn:[ms..], mood:'idle'|'happy'|'eat', moodT0, now} */
+/* 场景：一只大顾客猫坐在柜台后，头顶大气泡画着它想吃的菜（未上的轻轻跳动，
+ * 上过的变淡打勾）。点对时菜从画面下方飞到猫面前的小盘子，猫低头吃。
+ * view: { cat, wants:[dishId..], got:[bool..], mood:'idle'|'eat'|'happy'|'no', moodT0, now,
+ *         fly:{dish,t0}|null, popups:[{text,t0}..],
+ *         catOff（当前猫横向偏移 px）, catAlpha, prev:{cat,off,alpha}|null } */
 function drawServeScene(ctx, W, H, view) {
   var now = view.now || 0, t = now / 1000;
   var cat = view.cat;
+  var wants = view.wants || [], got = view.got || [];
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   /* 奶油墙 + 木地板 */
   ctx.fillStyle = '#FFF6E8'; ctx.fillRect(0, 0, W, H);
@@ -1947,67 +1794,157 @@ function drawServeScene(ctx, W, H, view) {
   ctx.strokeStyle = 'rgba(160,110,70,0.25)'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(0, H * 0.80); ctx.lineTo(W, H * 0.80); ctx.stroke();
   /* 墙面小花点缀 */
-  [[0.12, 0.16], [0.86, 0.12], [0.74, 0.30]].forEach(function (pp, i) {
+  [[0.10, 0.42], [0.90, 0.40], [0.94, 0.14]].forEach(function (pp, i) {
     ctx.save(); ctx.globalAlpha = 0.5 + 0.2 * Math.sin(now / 800 + i * 2.0);
     drawSpark(ctx, W * pp[0], H * pp[1], 6, '#F2B84B');
     ctx.restore();
   });
-  var tableY = H * 0.66;
+  var tableY = H * 0.64;
   var mood = view.mood || 'idle';
   var moodAge = (now - (view.moodT0 || 0)) / 1000;
-  var happy = mood === 'happy' && moodAge >= 0 && moodAge < 1.3;
+  var happy = mood === 'happy' && moodAge >= 0 && moodAge < 1.25;
   var eating = mood === 'eat' && moodAge >= 0 && moodAge < 0.9;
-  /* 猫顾客（带专属配饰）：开心时蹦跳，被吃时鼓腮挤压 */
-  var catW = W * 0.40;
-  var squash = null;
-  if (eating) {
-    var sq = Math.sin(moodAge * 22) * 0.05;
-    squash = { x: 1 + sq, y: 1 - sq };
+  var noing = mood === 'no' && moodAge >= 0 && moodAge < 0.6;
+  var catW = W * 0.46;
+
+  function paintCat(c, off, alpha) {
+    if (!c || alpha <= 0.01) return;
+    var cx = W * 0.5 + (off || 0);
+    var bob = 0, rot = 0, squash = null;
+    if (c === cat) {
+      if (eating) {
+        var ep = Math.min(moodAge / 0.9, 1);
+        bob = Math.sin(ep * Math.PI) * catW * 0.075;      // 低头吃：先沉下去再抬起来
+        var sq = Math.sin(moodAge * 22) * 0.03;
+        squash = { x: 1 + sq, y: 1 - sq };
+      }
+      if (noing) {
+        var decay = 1 - moodAge / 0.6;
+        rot = Math.sin(moodAge * 26) * 0.085 * decay;    // 摇头
+        cx += Math.sin(moodAge * 26) * 5 * decay;
+      }
+    }
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    drawCatSprite(ctx, c, cx, tableY + catW * 0.36, catW, {
+      breath: Math.sin(now / 950), happy: happy && c === cat, t: t,
+      squash: squash, bobY: bob, rot: rot
+    });
+    ctx.restore();
+    return cx;
   }
-  drawCatSprite(ctx, cat, W * 0.5, tableY + catW * 0.36, catW, {
-    breath: Math.sin(now / 950), happy: happy, t: t, squash: squash
-  });
-  /* 小桌（桌面 + 桌身，盖住猫下半身） */
+  /* 离场中的上一只（不带气泡）先画，再画当前顾客 */
+  if (view.prev) paintCat(view.prev.cat, view.prev.off, view.prev.alpha);
+  var catCx = paintCat(cat, view.catOff || 0, view.catAlpha == null ? 1 : view.catAlpha) || W * 0.5;
+
+  /* 柜台（桌面 + 台面，盖住猫下半身） */
   softShadow(ctx, W * 0.5, H * 0.965, W * 0.40, H * 0.016, 0.15);
   ctx.fillStyle = '#E8BC82';
-  rr(ctx, W * 0.09, tableY, W * 0.82, H * 0.30, 14); ctx.fill();
+  rr(ctx, W * 0.07, tableY, W * 0.86, H * 0.32, 14); ctx.fill();
   ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
   ctx.fillStyle = '#C98A4B';
-  rr(ctx, W * 0.09, tableY, W * 0.82, H * 0.055, 10); ctx.fill();
+  rr(ctx, W * 0.07, tableY, W * 0.86, H * 0.055, 10); ctx.fill();
   ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
-  /* 托盘：桌身上的椭圆盘 + 3 格 */
-  var trayCx = W * 0.5, trayCy = tableY + H * 0.155;
-  var trayRx = W * 0.27, trayRy = H * 0.052;
+
+  /* 猫面前的小盘子 + 已上桌的菜（吃播时正被吃的那份渐渐变小） */
+  var plateCx = catCx, plateCy = tableY + H * 0.17;
   ctx.fillStyle = '#FFFDF6';
-  ellipse(ctx, trayCx, trayCy, trayRx, trayRy); ctx.fill();
-  ctx.strokeStyle = INK; ctx.lineWidth = 2.6; ctx.stroke();
-  ctx.strokeStyle = 'rgba(110,70,48,0.35)'; ctx.lineWidth = 1.6;
-  [-1, 1].forEach(function (sgn) {
+  ellipse(ctx, plateCx, plateCy, W * 0.135, H * 0.042); ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.stroke();
+  var flying = view.fly && (now - view.fly.t0) < 430;
+  var eatIdx = -1; // 正在被吃的那份（最后上的），单独画缩小版
+  if (eating) for (var ei = wants.length - 1; ei >= 0; ei--) if (got[ei]) { eatIdx = ei; break; }
+  wants.forEach(function (dishId, i) {
+    if (!got[i] || i === eatIdx) return;
+    if (flying && view.fly.dish === dishId) return; // 正在飞的那份由飞行动画画
+    var off = (i - (wants.length - 1) / 2) * W * 0.10;
+    drawDish(ctx, dishId, plateCx + off, plateCy - H * 0.022, H * 0.165);
+  });
+  if (eatIdx >= 0 && !flying) {
+    var esc = 1 - 0.55 * Math.min(moodAge / 0.9, 1);
+    drawDish(ctx, wants[eatIdx], plateCx, plateCy - H * 0.024, H * 0.185 * esc);
+  }
+  /* 飞入的菜：从画面下方沿弧线飞到盘子 */
+  if (view.fly) {
+    var fp = Math.min(Math.max((now - view.fly.t0) / 430, 0), 1);
+    if (fp < 1) {
+      var fx = W * 0.5 + (plateCx - W * 0.5) * fp;
+      var fy = (H + H * 0.10) + (plateCy - H * 0.024 - (H + H * 0.10)) * fp - Math.sin(fp * Math.PI) * H * 0.22;
+      drawDish(ctx, view.fly.dish, fx, fy, H * 0.185 * (0.65 + 0.35 * fp));
+    }
+  }
+
+  /* 头顶大气泡：它想吃的菜 */
+  if (wants.length && (view.catAlpha == null || view.catAlpha > 0.4)) {
+    var bw = wants.length > 1 ? H * 0.52 : H * 0.33;
+    var bh = H * 0.295;
+    var bx = Math.max(W * 0.04, Math.min(catCx - bw / 2, W * 0.96 - bw));
+    var by = H * 0.035;
+    ctx.save();
+    ctx.globalAlpha = view.catAlpha == null ? 1 : Math.min(1, view.catAlpha + 0.25);
+    ctx.fillStyle = '#FFFDF6';
+    rr(ctx, bx, by, bw, bh, 20); ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+    /* 气泡小尾巴指向猫头 */
     ctx.beginPath();
-    ctx.moveTo(trayCx + sgn * trayRx * 0.34, trayCy - trayRy * 0.82);
-    ctx.lineTo(trayCx + sgn * trayRx * 0.34, trayCy + trayRy * 0.82);
-    ctx.stroke();
-  });
-  (view.tray || []).forEach(function (dishId, i) {
-    if (!dishId) return;
-    var born = (view.trayBorn || [])[i] || 0;
-    var age = born ? (now - born) / 1000 : 1;
-    var sc = age < 1 ? Math.max(0.05, springStep(age, 0.35, 13)) : 1;
-    drawDish(ctx, dishId, trayCx + (i - 1) * trayRx * 0.66, trayCy - trayRy * 0.25, trayRy * 2.5 * sc);
-  });
+    ctx.moveTo(catCx - 9, by + bh - 2);
+    ctx.lineTo(catCx + 9, by + bh - 2);
+    ctx.lineTo(catCx, by + bh + 13);
+    ctx.closePath();
+    ctx.fillStyle = '#FFFDF6'; ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(catCx - 9, by + bh - 3); ctx.lineTo(catCx, by + bh + 13); ctx.lineTo(catCx + 9, by + bh - 3); ctx.stroke();
+    wants.forEach(function (dishId, i) {
+      var dcx = bx + bw * (wants.length > 1 ? (i === 0 ? 0.27 : 0.73) : 0.5);
+      var dcy = by + bh * 0.52 + (got[i] ? 0 : Math.sin(now / 270 + i * 1.4) * 3.5);
+      if (got[i]) {
+        ctx.save(); ctx.globalAlpha *= 0.45;
+        drawDish(ctx, dishId, dcx, dcy, bh * 0.66);
+        ctx.restore();
+        /* 绿色对勾徽章 */
+        ctx.fillStyle = '#7FA98C';
+        ctx.beginPath(); ctx.arc(dcx + bh * 0.24, dcy + bh * 0.22, bh * 0.115, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#FFFDF6'; ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(dcx + bh * 0.17, dcy + bh * 0.22);
+        ctx.lineTo(dcx + bh * 0.225, dcy + bh * 0.285);
+        ctx.lineTo(dcx + bh * 0.315, dcy + bh * 0.165);
+        ctx.stroke();
+      } else {
+        drawDish(ctx, dishId, dcx, dcy, bh * 0.72);
+      }
+    });
+    ctx.restore();
+  }
+
   /* 开心爱心 */
   if (happy) {
     for (var hi = 0; hi < 3; hi++) {
-      var hp = moodAge / 1.3;
+      var hp = moodAge / 1.25;
       ctx.save();
       ctx.globalAlpha = Math.sin(Math.PI * Math.min(hp * 1.25, 1)) * 0.95;
       drawHeart(ctx,
-        W * 0.5 + (hi - 1) * catW * 0.34 + Math.sin(moodAge * 5 + hi) * 4,
+        catCx + (hi - 1) * catW * 0.34 + Math.sin(moodAge * 5 + hi) * 4,
         tableY - catW * 0.72 - hp * H * 0.07,
         catW * 0.075, '#FF8FA3');
       ctx.restore();
     }
   }
+  /* 鱼干弹字（+N） */
+  (view.popups || []).forEach(function (pp) {
+    var age = (now - pp.t0) / 1000;
+    if (age < 0 || age > 1) return;
+    ctx.save();
+    ctx.globalAlpha = age < 0.7 ? 1 : 1 - (age - 0.7) / 0.3;
+    ctx.font = Math.round(H * 0.082) + 'px "ZCOOL KuaiLe", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var py = plateCy - H * 0.10 - age * H * 0.085;
+    ctx.lineWidth = 5; ctx.strokeStyle = '#FFF6E0';
+    ctx.strokeText(pp.text, plateCx + W * 0.10, py);
+    ctx.fillStyle = '#E8862E';
+    ctx.fillText(pp.text, plateCx + W * 0.10, py);
+    ctx.restore();
+  });
   paperTexture(ctx, W, H);
 }
 
@@ -3153,186 +3090,126 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.Cat
     setBubble(mode === 'endless' ? '拖动方块到棋盘，填满一行试试！' : goalText(cfg) + '，加油！', 2800);
   }
 
-  /* ================= v5 上菜模式 ================= */
-  var SV = null; // { st, mood, moodT0, trayBorn }
+  /* ================= v5.3 上菜模式（极简版） =================
+   * 一句话规则：顾客猫气泡里画着它想吃的菜，点下面菜单里那道菜给它。
+   * 逻辑层（logic.servePickDish）在订单完成时立即轮换下一位顾客；
+   * 展示层用 dCat/dWants/dGot 保存正在播动画的这一单，离场播完再同步。 */
+  var SV = null; // { st, dCat, dWants, dGot, mood, moodT0, fly, popups, busyUntil, transT0, prevCat }
   function ensureServe() {
-    if (!SV || SV.st.status !== 'playing') startServe(save.serve.nextRound || 1);
+    if (!SV) startServe();
     else renderServe();
   }
-  function startServe(round) {
-    var catIds = save.cats.length ? save.cats.slice() : [L.CATS[0].id];
+  function startServe() {
+    var catIds = save.cats.length ? save.cats.slice()
+      : L.CATS.map(function (c) { return c.id; });
     SV = {
-      st: L.createServeGame({
-        seed: (Date.now() % 2147483646) + 1, round: round,
-        cards: save.serve.cards, catIds: catIds
-      }),
-      mood: 'idle', moodT0: 0, trayBorn: []
+      st: L.createServeGame({ seed: (Date.now() % 2147483646) + 1, catIds: catIds }),
+      dCat: null, dWants: [], dGot: [],
+      mood: 'idle', moodT0: 0, fly: null, popups: [],
+      busyUntil: 0, transT0: 0, prevCat: null
     };
-    renderServeRules();
+    syncServeDisplay();
     renderServe();
   }
-  /* v5.1：规则改条目式（图标＋短句），不再整段小字糊墙 */
-  var RULE_ICONS = {
-    fish: '<svg viewBox="0 0 24 24" fill="#E2705C"><path d="M2.5 12C6 6.2 11 4.2 16.5 7.6L21.5 4.8v14.4l-5-2.8C11 19.8 6 17.8 2.5 12Z"/><circle cx="8" cy="10.6" r="1.5" fill="#FFF6E0"/></svg>',
-    heart: '<svg viewBox="0 0 24 24" fill="#FF8FA3"><path d="M12 20.6C6.2 16.3 3 12.8 3 9.4 3 6.5 5.1 4.6 7.6 4.6c1.7 0 3.3.9 4.4 2.4.5-.7 2-2.4 4.4-2.4 2.5 0 4.6 1.9 4.6 4.8 0 3.4-3.2 6.9-9 11.2Z"/></svg>',
-    moon: '<svg viewBox="0 0 24 24" fill="#7FA98C"><path d="M20.2 14.6A8.6 8.6 0 1 1 9.4 3.8a7.2 7.2 0 0 0 10.8 10.8Z"/></svg>',
-    plate: '<svg viewBox="0 0 24 24" fill="none" stroke="#D9A45B" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.4"/></svg>',
-    card: '<svg viewBox="0 0 24 24" fill="#F2B84B"><rect x="3.6" y="5" width="16.8" height="14" rx="2.6"/><path fill="#FFF6E0" d="M12 8.2l1.2 2.5 2.7.4-2 1.9.5 2.7L12 14.4l-2.4 1.3.5-2.7-2-1.9 2.7-.4Z"/></svg>'
-  };
-  function renderServeRules() {
-    var st = SV.st;
-    var items = [
-      ['fish', '点菜上托盘', '点备菜区的菜放进托盘，凑齐 3 个相同的就上菜，每盘 +' + L.SERVE_BASE.fishPerPlate + ' 鱼干、顾客猫亲密度 +' + L.serveAffectionGain(save.serve.cards) + '。'],
-      ['heart', '吃错会饱', '3 个不同会被猫吃掉，饱腹 +1；饱腹满 ' + st.cap + ' 本局就结束啦。'],
-      ['moon', '慢慢消化', '每选 ' + L.serveDigestEvery(save.serve.cards) + ' 次菜自动消化 1 点，也能带猫散步手动消化（冷却 ' + Math.round(L.SERVE_BASE.digestCdMs / 1000) + ' 秒）。'],
-      ['plate', '端走全部', '把全部 ' + st.platesTotal + ' 个盘子都端走，这一局就过关。'],
-      ['card', '过关抽卡', '过关后三选一抽卡，最多持有 5 张，重复抽到会升星。']
-    ];
-    $('serveRules').innerHTML = items.map(function (it) {
-      return '<div class="rule-item"><span class="rule-ico">' + RULE_ICONS[it[0]] + '</span><span><b>' + it[1] + '</b>　' + it[2] + '</span></div>';
-    }).join('');
+  function syncServeDisplay() {
+    SV.dCat = SV.st.customer;
+    SV.dWants = SV.st.wants.slice();
+    SV.dGot = SV.st.got.slice();
   }
   function renderServe() {
     if (!SV) return;
     var st = SV.st;
-    var cust = catById(st.customer);
-    $('serveTitle').textContent = '上菜小馆 · 第 ' + st.round + ' 局';
-    $('serveInfo').innerHTML = '<span class="info-chip">顾客 ' + (cust ? cust.name : '') + ' · 盘子 ' + st.served + '/' + st.platesTotal + ' · 本局鱼干 +' + st.fish +
-      (save.serve.bestRound ? ' · 最高第 ' + save.serve.bestRound + ' 局' : '') + '</span>';
-    var satShown = Math.max(0, st.satiety);
-    $('satFill').style.width = Math.min(100, satShown / st.cap * 100) + '%';
-    $('satText').textContent = satShown + '/' + st.cap;
-    var every = L.serveDigestEvery(save.serve.cards);
-    $('digestText').textContent = '再选 ' + Math.max(0, every - st.digestProg) + ' 次菜自动消化 1 点';
-    /* 备菜区 */
+    var cust = catById(SV.dCat);
+    $('serveTitle').textContent = '上菜小馆';
+    $('serveInfo').innerHTML = '<span class="info-chip">顾客 ' + (cust ? cust.name : '') +
+      ' · 已上菜 ' + st.served + ' 单' +
+      (st.combo > 1 ? ' · 连对 ×' + st.combo : '') +
+      ' · 鱼干 +' + st.fish + '</span>';
+    /* 大字说明：第一单大字，之后收成小字 */
+    var hint = $('serveHint');
+    var first = st.served === 0;
+    hint.textContent = first ? '它想吃这个，点下面那道菜' : '看气泡，点它想吃的菜';
+    hint.className = first ? 'big' : 'small';
+    /* 菜单：6 道大按钮 */
     var stockEl = $('serveStock');
     stockEl.innerHTML = '';
-    st.stock.forEach(function (dishId, i) {
+    st.menu.forEach(function (dishId) {
+      var def = L.DISH_BY_ID[dishId];
       var b = document.createElement('button');
-      b.className = 'dish-btn' + (dishId ? '' : ' empty');
-      if (dishId) {
-        var def = L.DISH_BY_ID[dishId];
-        var dc = document.createElement('canvas');
-        dc.width = 152; dc.height = 152;
-        D.drawDish(dc.getContext('2d'), dishId, 76, 76, 140);
-        b.appendChild(dc);
-        var lab = document.createElement('span');
-        lab.className = 'dn'; lab.textContent = def ? def.name : dishId;
-        b.appendChild(lab);
-        b.addEventListener('click', function () { pickServeDish(i); });
-      } else {
-        b.disabled = true;
-        b.innerHTML = '<span class="dn">已上完</span>';
-      }
+      b.className = 'dish-btn';
+      b.setAttribute('data-dish', dishId);
+      var dc = document.createElement('canvas');
+      dc.width = 176; dc.height = 176;
+      D.drawDish(dc.getContext('2d'), dishId, 88, 88, 164);
+      b.appendChild(dc);
+      var lab = document.createElement('span');
+      lab.className = 'dn'; lab.textContent = def ? def.name : dishId;
+      b.appendChild(lab);
+      b.addEventListener('click', function () { pickServeDish(dishId, b); });
       stockEl.appendChild(b);
     });
-    /* 持有卡牌 */
-    var cardsEl = $('serveCards');
-    var ids = Object.keys(save.serve.cards).filter(function (id) { return save.serve.cards[id] > 0; });
-    if (!ids.length) {
-      cardsEl.innerHTML = '<span class="card-none">还没有卡牌，过关抽一张，搭配起来更好打。</span>';
-    } else {
-      cardsEl.innerHTML = ids.map(function (id) {
-        var def = L.CARD_BY_ID[id];
-        return '<span class="card-chip" title="' + def.desc(save.serve.cards[id]) + '">' + def.name +
-          ' <span class="stars">' + '★'.repeat(save.serve.cards[id]) + '</span></span>';
-      }).join('');
-    }
   }
-  function pickServeDish(idx) {
-    if (!SV || SV.st.status !== 'playing') return;
-    var now = performance.now();
-    var res = L.servePick(SV.st, idx);
-    if (!res.ok) return;
-    S.pop();
-    /* 托盘入场时间轴：新入盘的（含天使补的）记 now，结算从队首消费 */
-    var entries = SV.trayBorn.concat([now]);
-    if (res.events.some(function (e) { return e.type === 'angel'; })) entries.push(now);
-    SV.trayBorn = entries.slice(Math.max(0, entries.length - SV.st.tray.length));
-    var fedAffection = false;
-    res.events.forEach(function (ev) {
-      if (ev.type === 'serve') {
-        SV.mood = 'happy'; SV.moodT0 = now; S.ding();
-        if (save.cats.indexOf(SV.st.customer) >= 0) {
-          save.affection[SV.st.customer] = L.affectionAdd(save.affection[SV.st.customer],
-            L.serveAffectionGain(save.serve.cards));
-          catHappyUntil[SV.st.customer] = now + 1400;
-          fedAffection = true;
-        }
-      } else if (ev.type === 'eat') {
-        SV.mood = 'eat'; SV.moodT0 = now; S.thud();
-      }
-    });
-    if (fedAffection) persist();
-    renderServe();
-    if (SV.st.status !== 'playing') setTimeout(settleServe, 800);
-  }
-  function settleServe() {
+  function pickServeDish(dishId, btnEl) {
     if (!SV) return;
-    var st = SV.st;
-    if (st.fish > 0) { save.fish += st.fish; updateFish(); }
-    if (st.status === 'won') {
-      save.serve.bestRound = Math.max(save.serve.bestRound || 0, st.round);
-      save.serve.nextRound = st.round + 1;
-      persist();
-      S.win();
-      showCardDraw(st);
-    } else {
-      persist();
-      S.fail();
-      var reason = st.endReason === 'full' ? '猫猫吃得饱饱的，趴下睡午觉啦。' : '备菜用光啦，没能端完。';
-      openModal('<h3>本局结束</h3><p>' + reason + '<br>端走 ' + st.served + '/' + st.platesTotal +
-        ' 个盘子，本局鱼干 +' + st.fish + ' 已入账。</p>' +
-        '<div class="row"><button class="btn" id="mServeRetry">再来一局</button>' +
-        '<button class="btn mint" id="mHome">回小家</button></div>');
-      $('mServeRetry').addEventListener('click', function () { S.click(); closeModal(); startServe(st.round); });
-      $('mHome').addEventListener('click', function () { S.click(); closeModal(); showScreen('home'); });
-    }
-  }
-  function showCardDraw(st) {
-    var choices = L.serveCardChoices(save.serve.cards, L.mulberry32((Date.now() % 2147483646) + 3));
-    if (!choices.length) {
-      openModal('<div class="win-stars">★</div><h3>过关啦！</h3>' +
-        '<p>端走全部 ' + st.platesTotal + ' 个盘子，本局鱼干 +' + st.fish + '。<br>卡牌都满星了，这次没有可抽的啦。</p>' +
-        '<div class="row"><button class="btn" id="mServeNext">下一局</button>' +
-        '<button class="btn mint" id="mHome">回小家</button></div>');
-      $('mServeNext').addEventListener('click', function () { S.click(); closeModal(); startServe(save.serve.nextRound); });
-      $('mHome').addEventListener('click', function () { S.click(); closeModal(); showScreen('home'); });
+    var now = performance.now();
+    if (now < SV.busyUntil) return;
+    var res = L.servePickDish(SV.st, dishId);
+    if (!res.ok) return; // already / nomenu：不反应
+    var hitEv = null, completeEv = null;
+    res.events.forEach(function (ev) {
+      if (ev.type === 'hit') hitEv = ev;
+      else if (ev.type === 'complete') completeEv = ev;
+    });
+    if (!hitEv) {
+      /* 点错：菜晃一晃、猫摇摇头，不扣任何东西，可以再点 */
+      SV.mood = 'no'; SV.moodT0 = now;
+      S.thud();
+      if (btnEl) {
+        btnEl.classList.remove('shake');
+        void btnEl.offsetWidth;
+        btnEl.classList.add('shake');
+      }
       return;
     }
-    var html = choices.map(function (id) {
-      var def = L.CARD_BY_ID[id];
-      var cur = save.serve.cards[id] || 0;
-      var ns = cur + 1;
-      return '<button class="draw-card" data-card="' + id + '">' +
-        '<span class="dc-top"><span class="dc-name">' + def.name + '</span>' +
-        '<span class="dc-stars">' + '★'.repeat(ns) + '☆'.repeat(L.CARD_MAX_STAR - ns) + '</span></span>' +
-        '<span class="dc-desc">' + def.desc(ns) + '</span>' +
-        '<span class="dc-tag">' + (cur ? '升到 ' + ns + ' 星' : '新卡牌') + '</span></button>';
-    }).join('');
-    openModal('<div class="win-stars">★</div><h3>过关啦！选一张卡</h3>' +
-      '<p>端走全部 ' + st.platesTotal + ' 个盘子，本局鱼干 +' + st.fish + '。<br>三选一，卡牌永久保留，重复抽到升星。</p>' +
-      '<div class="draw-cards">' + html + '</div>' +
-      '<div class="row"><button class="btn ghost" id="mSkipCard">不抽了，下一局</button></div>');
-    Array.prototype.forEach.call(document.querySelectorAll('.draw-card'), function (el) {
-      el.addEventListener('click', function () {
-        save.serve.cards = L.serveApplyCard(save.serve.cards, el.getAttribute('data-card'));
+    /* 点对：鱼干立即入账＋弹字，菜飞到猫面前，猫低头吃 */
+    save.fish += hitEv.gain; updateFish(); persist();
+    SV.popups.push({ text: '+' + hitEv.gain, t0: now + 430 });
+    SV.fly = { dish: dishId, t0: now };
+    SV.busyUntil = now + 430 + 900;
+    var wi = SV.dWants.indexOf(dishId);
+    if (wi >= 0) SV.dGot[wi] = true;
+    S.pop();
+    setTimeout(function () {
+      if (!SV) return;
+      SV.fly = null;
+      SV.mood = 'eat'; SV.moodT0 = performance.now();
+      S.place();
+    }, 430);
+    if (completeEv) {
+      if (save.cats.indexOf(completeEv.cat) >= 0) {
+        save.affection[completeEv.cat] = L.affectionAdd(
+          save.affection[completeEv.cat], completeEv.affection);
+        catHappyUntil[completeEv.cat] = performance.now() + 1600;
         persist();
+      }
+      setTimeout(function () {
+        if (!SV) return;
+        SV.mood = 'happy'; SV.moodT0 = performance.now();
         S.ding();
-        closeModal();
-        startServe(save.serve.nextRound);
-      });
-    });
-    $('mSkipCard').addEventListener('click', function () { S.click(); closeModal(); startServe(save.serve.nextRound); });
-  }
-  function updateDigestBtn(now) {
-    if (!SV) return;
-    var st = SV.st, btn = $('btnDigest');
-    var left = Math.max(0, (st.digestReadyAt || 0) - now);
-    var canUse = st.status === 'playing' && left <= 0 &&
-      st.satiety > L.serveStartSatiety(save.serve.cards);
-    btn.disabled = !canUse;
-    btn.textContent = left > 0 ? ('散步冷却 ' + Math.ceil(left / 1000) + 's') : '带猫散步 · 消化 −1';
+      }, 430 + 900);
+      setTimeout(function () {
+        if (!SV) return;
+        /* 满意离场、下一位滑入：展示快照切到逻辑层的新订单 */
+        SV.prevCat = catById(SV.dCat);
+        SV.transT0 = performance.now();
+        syncServeDisplay();
+        SV.mood = 'idle';
+        SV.busyUntil = performance.now() + 480;
+        renderServe();
+      }, 430 + 900 + 650);
+    } else {
+      setTimeout(function () { if (SV) renderServe(); }, 430 + 900);
+    }
   }
   function drawServe(now) {
     var cv = $('serveCanvas');
@@ -3344,27 +3221,28 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.Cat
       cv.style.height = h + 'px';
     }
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    var cat = catById(SV.st.customer) || L.CATS[0];
-    D.drawServeScene(ctx, w, h, {
-      cat: cat, tray: SV.st.tray, trayBorn: SV.trayBorn,
-      mood: SV.mood, moodT0: SV.moodT0, now: now
-    });
-    updateDigestBtn(now);
+    var cat = catById(SV.dCat) || L.CATS[0];
+    SV.popups = SV.popups.filter(function (pp) { return now - pp.t0 < 1100; });
+    var view = {
+      cat: cat, wants: SV.dWants, got: SV.dGot,
+      mood: SV.mood, moodT0: SV.moodT0, now: now,
+      fly: SV.fly, popups: SV.popups,
+      catOff: 0, catAlpha: 1, prev: null
+    };
+    if (SV.transT0) {
+      var p = Math.min((now - SV.transT0) / 450, 1);
+      var e = 1 - Math.pow(1 - p, 3);
+      view.catOff = (1 - e) * w * 0.55;
+      view.catAlpha = 0.25 + 0.75 * e;
+      if (SV.prevCat && p < 1) view.prev = { cat: SV.prevCat, off: -e * w * 0.55, alpha: 1 - e };
+      if (p >= 1) { SV.transT0 = 0; SV.prevCat = null; }
+    }
+    D.drawServeScene(ctx, w, h, view);
   }
-
   /* ---------------- 绑定与主循环 ---------------- */
   $('tabHome').addEventListener('click', function () { S.click(); showScreen('home'); });
   $('tabLevels').addEventListener('click', function () { S.click(); showScreen('levels'); });
   $('tabServe').addEventListener('click', function () { S.click(); showScreen('serve'); });
-  $('btnDigest').addEventListener('click', function () {
-    if (!SV) return;
-    var r = L.servePressDigest(SV.st, performance.now());
-    if (r.ok) { S.ding(); renderServe(); }
-  });
-  $('btnServeRestart').addEventListener('click', function () {
-    S.click();
-    startServe(SV ? SV.st.round : (save.serve.nextRound || 1));
-  });
   $('endlessCard').addEventListener('click', function () { S.click(); startGame('endless', -1); });
   $('btnBack').addEventListener('click', function () { closeModal(); showScreen('levels'); });
   $('btnRestart').addEventListener('click', function () { if (G) startGame(G.mode, G.levelIdx); });
@@ -3436,18 +3314,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = global.Cat
     boardGeom: function () { return boardGeom(); },
     loopErrors: function () { return { count: loopErrCount, last: lastLoopErr }; },
     serve: function () { return SV; },
-    startServe: function (round) { showScreen('serve'); startServe(round || 1); },
-    servePickIdx: function (i) { pickServeDish(i); },
-    serveWinNow: function () {
-      if (!SV) return false;
-      SV.st.queue = []; SV.st.tray = []; SV.st.trayBorn = [];
-      SV.st.platesTotal = 1; SV.st.served = 0; SV.trayBorn = [];
-      for (var k = 0; k < 3; k++) {
-        SV.st.stock = ['bun', 'bun', 'bun']; // 每点一次补满（队列已空，补位为 null）
-        pickServeDish(0);
-      }
-      return true;
-    }
+    startServe: function () { showScreen('serve'); startServe(); },
+    serveState: function () { return SV ? SV.st : null; },
+    serveMenu: function () { return SV ? SV.st.menu.slice() : []; },
+    servePickIdx: function (i) { if (SV && SV.st.menu[i]) pickServeDish(SV.st.menu[i], null); },
+    servePickDishId: function (id) { pickServeDish(id, null); }
   };
   // 精灵（data URI 图片）解码完成后，重绘一次性画布（顶栏/商店卡），避免首帧空白
   var readyTries = 0;
